@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leitor QR - Inventário CB Pontal</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      margin: 0; background: #0f172a; color: #f8fafc;
+      font-family: Arial, sans-serif; display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 16px; box-sizing: border-box;
+    }
+    .card {
+      width: 100%; max-width: 460px; background: #1e293b;
+      border-radius: 16px; padding: 20px; text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
+    .status { margin-top: 14px; font-size: 13px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Inventário CB Pontal</h1>
+    <p>Aponte a câmera para a etiqueta QR (PTL-XXXX)</p>
+    <div id="reader"></div>
+    <div id="status" class="status">Iniciando câmera...</div>
+  </div>
+
+  <script>
+    // ⚠️ SUBSTITUA ABAIXO PELO SEU LINK /exec DO GOOGLE APPS SCRIPT
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+
+    const html5QrCode = new Html5Qrcode("reader");
+
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
+      (decodedText) => {
+        const match = String(decodedText || '').toUpperCase().match(/PTL-\d{4,}/);
+        if (match) {
+          document.getElementById('status').textContent = `ID ${match[0]} identificado! Abrindo ficha...`;
+          html5QrCode.stop().then(() => {
+            window.location.href = `${APPS_SCRIPT_URL}?ptl=${encodeURIComponent(match[0])}`;
+          });
+        }
+      },
+      () => {}
+    ).then(() => {
+      document.getElementById('status').textContent = 'Câmera ativa. Aguardando QR Code...';
+    }).catch(err => {
+      document.getElementById('status').textContent = 'Erro ao acessar câmera: ' + err;
+    });
+  </script>
+</body>
+</html>

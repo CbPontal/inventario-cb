@@ -19,42 +19,60 @@
     }
     h1 { margin: 0 0 8px; font-size: 20px; }
     p { margin: 0 0 16px; font-size: 13px; color: #94a3b8; }
-    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; }
-    .status { margin-top: 14px; font-size: 13px; color: #38bdf8; }
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; background: #000; margin-bottom: 12px; }
+    .status { margin-top: 10px; font-size: 13px; color: #38bdf8; }
+    .btn-iniciar {
+      background: #24577a; color: white; border: 0; border-radius: 10px;
+      padding: 14px 20px; font-size: 16px; font-weight: bold; width: 100%;
+      cursor: pointer; margin-top: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .btn-iniciar:active { transform: scale(0.98); }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Inventário CB Pontal</h1>
     <p>Aponte a câmera para a etiqueta QR (PTL-XXXX)</p>
+    
     <div id="reader"></div>
-    <div id="status" class="status">Iniciando câmera...</div>
+    
+    <button id="btnIniciar" class="btn-iniciar" onclick="iniciarLeitor()">📷 Toque para Abrir Câmera</button>
+    
+    <div id="status" class="status">Aguardando início...</div>
   </div>
 
   <script>
-    // ⚠️ SUBSTITUA ABAIXO PELO SEU LINK /exec DO GOOGLE APPS SCRIPT
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+    let html5QrCode = null;
 
-    const html5QrCode = new Html5Qrcode("reader");
+    function iniciarLeitor() {
+      document.getElementById('btnIniciar').classList.add('hidden');
+      document.getElementById('status').textContent = 'Iniciando câmera...';
 
-    html5QrCode.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 250, height: 250 } },
-      (decodedText) => {
-        const match = String(decodedText || '').toUpperCase().match(/PTL-\d{4,}/);
-        if (match) {
-          document.getElementById('status').textContent = `ID ${match[0]} identificado! Abrindo ficha...`;
-          html5QrCode.stop().then(() => {
-            window.location.href = `${APPS_SCRIPT_URL}?ptl=${encodeURIComponent(match[0])}`;
-          });
-        }
-      },
-      () => {}
-    ).then(() => {
-      document.getElementById('status').textContent = 'Câmera ativa. Aguardando QR Code...';
-    }).catch(err => {
-      document.getElementById('status').textContent = 'Erro ao acessar câmera: ' + err;
-    });
+      html5QrCode = new Html5Qrcode("reader");
+
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (decodedText) => {
+          const match = String(decodedText || '').toUpperCase().match(/PTL-\d{4,}/);
+          if (match) {
+            document.getElementById('status').textContent = `ID ${match[0]} identificado! Abrindo ficha...`;
+            html5QrCode.stop().then(() => {
+              window.location.href = `${APPS_SCRIPT_URL}?ptl=${encodeURIComponent(match[0])}`;
+            });
+          }
+        },
+        () => {}
+      ).then(() => {
+        document.getElementById('status').textContent = 'Câmera ativa. Aponte para o QR Code...';
+      }).catch(err => {
+        document.getElementById('status').textContent = 'Erro ao acessar câmera: ' + err;
+        document.getElementById('btnIniciar').classList.remove('hidden');
+        alert('Não foi possível acessar a câmera. Verifique se você permitiu o uso da câmera nas configurações do navegador.');
+      });
+    }
   </script>
 </body>
 </html>

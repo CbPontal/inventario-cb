@@ -14,6 +14,7 @@
     #reader { width: 100%; margin: 14px 0; overflow: hidden; border-radius: 12px; background: #000; }
     button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #24577a; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
+    select { width: 100%; margin: 0 0 10px; padding: 13px; border: 1px solid #475569; border-radius: 10px; background: #0f172a; color: #f8fafc; font-size: 15px; }
     .cancel { margin-top: 10px; background: #e8eef2; color: #17324d; }
     #status { color: #7dd3fc; }
     .loading { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: #0f172ae8; }
@@ -28,7 +29,8 @@
     <h1>Inventário CB Pontal</h1>
     <p>Aponte a câmera para a etiqueta QR (PTL-XXXX).</p>
     <div id="reader"></div>
-    <button id="retryButton" class="hidden" type="button" onclick="startScanner()">Tentar novamente</button>
+    <select id="cameraSelect" class="hidden" aria-label="Selecionar câmera"></select>
+    <button id="retryButton" class="hidden" type="button" onclick="retryScanner()">Tentar novamente</button>
     <p id="status" role="status" aria-live="polite"></p>
     <button id="cancelButton" class="cancel" type="button" onclick="cancelScanner()">Cancelar</button>
   </main>
@@ -36,13 +38,16 @@
     <div class="loading-card"><div class="spinner" aria-hidden="true"></div><strong>Iniciando câmera</strong><p>Aguarde enquanto preparamos a leitura do QR Code.</p></div>
   </div>
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+    const APP_URL = 'https://danilozarimniak-cyber.github.io/inventario-cb/app.html';
     let qrReader = null;
     let redirecting = false;
 
-    async function startScanner() {
+    const scannerConfig = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+    async function startScanner(cameraId) {
       const status = document.getElementById('status');
       const button = document.getElementById('retryButton');
+      const cameraSelect = document.getElementById('cameraSelect');
       button.classList.add('hidden');
       document.getElementById('loadingOverlay').classList.remove('hidden');
       if (!window.isSecureContext) {
@@ -58,23 +63,56 @@
         return;
       }
       button.disabled = true;
-      status.textContent = 'Solicitando acesso à câmera...';
+      status.textContent = cameraId ? 'Abrindo a câmera selecionada...' : 'Solicitando acesso à câmera...';
       try {
+        if (qrReader) {
+          try { await qrReader.clear(); } catch (clearErr) {}
+        }
         qrReader = new Html5Qrcode('reader');
-        await qrReader.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 250, height: 250 } },
-          onQrDecoded,
-          () => {}
-        );
+        await qrReader.start(cameraId || { facingMode: 'environment' }, scannerConfig, onQrDecoded, () => {});
         document.getElementById('loadingOverlay').classList.add('hidden');
+        cameraSelect.classList.add('hidden');
         status.textContent = 'Câmera ativa. Aponte para o QR Code.';
       } catch (err) {
         document.getElementById('loadingOverlay').classList.add('hidden');
         button.disabled = false;
         button.classList.remove('hidden');
-        status.textContent = 'Não foi possível abrir a câmera. Permita o acesso à câmera no navegador e tente novamente. Detalhe: ' + (err.message || err);
+        try { if (qrReader) await qrReader.clear(); } catch (clearErr) {}
+        qrReader = null;
+        const cameraCount = await loadCameraChoices();
+        const detail = err && err.message ? err.message : String(err || 'Erro desconhecido');
+        status.textContent = cameraCount
+          ? 'Não foi possível iniciar a câmera. Escolha uma webcam e tente novamente. Se o erro continuar, feche outros programas que possam estar usando a câmera (Meet, Zoom, Teams ou Câmera). Detalhe: ' + detail
+          : 'Não foi possível iniciar a câmera. Confira a permissão do navegador e se outro programa está usando a webcam. Detalhe: ' + detail;
       }
+    }
+
+    async function loadCameraChoices() {
+      const cameraSelect = document.getElementById('cameraSelect');
+      cameraSelect.innerHTML = '';
+      try {
+        const cameras = await Html5Qrcode.getCameras();
+        if (!cameras || !cameras.length) {
+          cameraSelect.classList.add('hidden');
+          return 0;
+        }
+        cameras.forEach((camera, index) => {
+          const option = document.createElement('option');
+          option.value = camera.id;
+          option.textContent = camera.label || ('Câmera ' + (index + 1));
+          cameraSelect.appendChild(option);
+        });
+        cameraSelect.classList.remove('hidden');
+        return cameras.length;
+      } catch (err) {
+        cameraSelect.classList.add('hidden');
+        return 0;
+      }
+    }
+
+    function retryScanner() {
+      const cameraSelect = document.getElementById('cameraSelect');
+      startScanner(cameraSelect.classList.contains('hidden') ? '' : cameraSelect.value);
     }
 
     async function onQrDecoded(decodedText) {
@@ -87,7 +125,7 @@
       document.getElementById('loadingOverlay').querySelector('p').textContent = 'Abrindo a ficha do patrimônio…';
       document.getElementById('status').textContent = 'ID ' + match[0] + ' identificado. Abrindo ficha...';
       try { if (qrReader) await qrReader.stop(); } catch (err) {}
-      window.location.href = APPS_SCRIPT_URL + '?ptl=' + encodeURIComponent(match[0]) + '&via=qr';
+      window.location.href = APP_URL + '?ptl=' + encodeURIComponent(match[0]) + '&via=qr';
     }
 
     async function cancelScanner() {
@@ -95,7 +133,7 @@
       document.getElementById('loadingOverlay').querySelector('strong').textContent = 'Voltando ao início';
       document.getElementById('loadingOverlay').querySelector('p').textContent = 'Aguarde…';
       try { if (qrReader && qrReader.isScanning) await qrReader.stop(); } catch (err) {}
-      window.location.href = APPS_SCRIPT_URL;
+      window.location.href = APP_URL;
     }
 
     window.addEventListener('load', startScanner);

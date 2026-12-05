@@ -12,8 +12,15 @@
     h1 { margin: 0 0 8px; font-size: 21px; }
     p { color: #cbd5e1; font-size: 14px; line-height: 1.45; }
     #reader { width: 100%; margin: 14px 0; overflow: hidden; border-radius: 12px; background: #000; }
-    button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #24577a; color: white; font-size: 16px; font-weight: bold; }
+    button { width: 100%; padding: 14px; border: 0; border-radius: 10px; background: #24577a; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .cancel { margin-top: 10px; background: #e8eef2; color: #17324d; }
     #status { color: #7dd3fc; }
+    .loading { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: #0f172ae8; }
+    .loading-card { width: min(340px, 100%); padding: 22px; border-radius: 16px; background: #1e293b; text-align: center; box-shadow: 0 12px 35px #0008; }
+    .spinner { width: 38px; height: 38px; margin: 0 auto 14px; border: 4px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -21,9 +28,13 @@
     <h1>Inventário CB Pontal</h1>
     <p>Aponte a câmera para a etiqueta QR (PTL-XXXX).</p>
     <div id="reader"></div>
-    <button id="startButton" type="button" onclick="startScanner()">📷 Abrir câmera</button>
-    <p id="status" role="status">Toque no botão para iniciar a câmera.</p>
+    <button id="retryButton" class="hidden" type="button" onclick="startScanner()">Tentar novamente</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <button id="cancelButton" class="cancel" type="button" onclick="cancelScanner()">Cancelar</button>
   </main>
+  <div id="loadingOverlay" class="loading" role="alert" aria-live="assertive" aria-busy="true">
+    <div class="loading-card"><div class="spinner" aria-hidden="true"></div><strong>Iniciando câmera</strong><p>Aguarde enquanto preparamos a leitura do QR Code.</p></div>
+  </div>
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
     let qrReader = null;
@@ -31,13 +42,19 @@
 
     async function startScanner() {
       const status = document.getElementById('status');
-      const button = document.getElementById('startButton');
+      const button = document.getElementById('retryButton');
+      button.classList.add('hidden');
+      document.getElementById('loadingOverlay').classList.remove('hidden');
       if (!window.isSecureContext) {
         status.textContent = 'A câmera exige HTTPS. Abra este leitor pelo endereço HTTPS do GitHub Pages.';
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        button.classList.remove('hidden');
         return;
       }
       if (!window.Html5Qrcode) {
         status.textContent = 'O leitor QR não carregou. Verifique a internet e recarregue a página.';
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        button.classList.remove('hidden');
         return;
       }
       button.disabled = true;
@@ -50,9 +67,12 @@
           onQrDecoded,
           () => {}
         );
+        document.getElementById('loadingOverlay').classList.add('hidden');
         status.textContent = 'Câmera ativa. Aponte para o QR Code.';
       } catch (err) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
         button.disabled = false;
+        button.classList.remove('hidden');
         status.textContent = 'Não foi possível abrir a câmera. Permita o acesso à câmera no navegador e tente novamente. Detalhe: ' + (err.message || err);
       }
     }
@@ -62,10 +82,23 @@
       const match = String(decodedText || '').toUpperCase().match(/PTL-\d{4,}/);
       if (!match) return;
       redirecting = true;
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+      document.getElementById('loadingOverlay').querySelector('strong').textContent = 'QR Code identificado';
+      document.getElementById('loadingOverlay').querySelector('p').textContent = 'Abrindo a ficha do patrimônio…';
       document.getElementById('status').textContent = 'ID ' + match[0] + ' identificado. Abrindo ficha...';
       try { if (qrReader) await qrReader.stop(); } catch (err) {}
       window.location.href = APPS_SCRIPT_URL + '?ptl=' + encodeURIComponent(match[0]) + '&via=qr';
     }
+
+    async function cancelScanner() {
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+      document.getElementById('loadingOverlay').querySelector('strong').textContent = 'Voltando ao início';
+      document.getElementById('loadingOverlay').querySelector('p').textContent = 'Aguarde…';
+      try { if (qrReader && qrReader.isScanning) await qrReader.stop(); } catch (err) {}
+      window.location.href = APPS_SCRIPT_URL;
+    }
+
+    window.addEventListener('load', startScanner);
   </script>
 </body>
 </html>

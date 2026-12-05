@@ -34,24 +34,17 @@
   <div class="card">
     <h1>Inventário CB Pontal</h1>
     <p>Aponte a câmera para a etiqueta QR (PTL-XXXX)</p>
-    
     <div id="reader"></div>
-    
     <button id="btnIniciar" class="btn-iniciar" onclick="iniciarLeitor()">📷 Toque para Abrir Câmera</button>
-    
     <div id="status" class="status">Aguardando início...</div>
   </div>
-
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
     let html5QrCode = null;
-
     function iniciarLeitor() {
       document.getElementById('btnIniciar').classList.add('hidden');
       document.getElementById('status').textContent = 'Iniciando câmera...';
-
       html5QrCode = new Html5Qrcode("reader");
-
       html5QrCode.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 250, height: 250 } },
@@ -60,7 +53,7 @@
           if (match) {
             document.getElementById('status').textContent = `ID ${match[0]} identificado! Abrindo ficha...`;
             html5QrCode.stop().then(() => {
-              window.location.href = `${APPS_SCRIPT_URL}?ptl=${encodeURIComponent(match[0])}`;
+              window.location.href = `${APPS_SCRIPT_URL}?ptl=${encodeURIComponent(match[0])}&via=qr`;
             });
           }
         },

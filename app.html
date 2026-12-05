@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Inventário CB Pontal</title>
+  <style>
+    :root {
+      --navy: #1e293b;
+      --blue: #24577a;
+      --bg: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --danger: #fca5a5;
+      --green: #86efac;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    header {
+      background: var(--navy); color: white; padding: 18px 16px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 21px; }
+    header p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+    main { width: min(720px, 100%); margin: 0 auto; padding: 16px; }
+    .panel {
+      background: var(--navy); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,.22);
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    #reader { width: 100%; overflow: hidden; border-radius: 10px; }
+    .row { display: flex; gap: 9px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 130px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 5px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid #475569; border-radius: 9px;
+      padding: 12px; font-size: 16px; background: #0f172a; color: var(--text);
+    }
+    input[readonly] { background: #334155; color: #e2e8f0; font-weight: 700; }
+    textarea { min-height: 84px; resize: vertical; }
+    button {
+      border: 0; border-radius: 9px; padding: 13px 15px; font-size: 15px;
+      font-weight: 700; cursor: pointer; min-height: 45px;
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .primary { background: var(--blue); color: white; }
+    .secondary { background: #e8eef2; color: var(--navy); }
+    .danger { background: #7f1d1d; color: #fee2e2; border: 1px solid #b91c1c; }
+    .success { color: var(--green); font-weight: 700; }
+    .status { padding: 10px 12px; border-radius: 9px; background: #334155; color: #e2e8f0; margin: 10px 0; font-size: 14px; }
+    .hidden { display: none !important; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
+    .actions .wide { grid-column: 1 / -1; }
+    .small-note { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .photo-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 7px; }
+    .photo-choice { min-width: 0; min-height: 112px; padding: 13px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px solid #3b5269; border-radius: 12px; text-align: center; }
+    .photo-choice.camera-choice { background: #24577a; color: #fff; }
+    .photo-choice.gallery-choice { background: #27364c; color: #f8fafc; }
+    .photo-choice .photo-icon { width: 27px; height: 27px; font-size: 24px; line-height: 1; }
+    .photo-choice svg.photo-icon { padding: 2px; color: #bfdbfe; }
+    .photo-choice strong { font-size: 12px; line-height: 1.2; }
+    .photo-choice small { color: #dbe8f2; font-size: 11px; font-weight: 400; line-height: 1.2; }
+    .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
+    .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
+    .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
+    .notice-toast.error { border-color: #b91c1c; background: #7f1d1d; color: #fee2e2; }
+    .notice-toast.success { border-color: #166534; background: #14532d; color: #dcfce7; }
+    .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.62); }
+    .overlay-card { width: min(420px, 100%); padding: 22px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; text-align: center; }
+    .overlay-card h2 { margin: 0 0 10px; }
+    .overlay-card p { margin: 0; line-height: 1.5; }
+    .spinner { width: 38px; height: 38px; margin: 0 auto 14px; border: 4px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .dialog-actions { display: flex; gap: 10px; margin-top: 18px; }
+    .dialog-actions button { flex: 1; }
+    @media (max-width: 420px) {
+      main { padding: 10px; }
+      .panel { padding: 13px; }
+      .actions { grid-template-columns: 1fr; }
+      .actions .wide { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Inventário CB Pontal</h1>
+    <p>Consulta e cadastro de patrimônios</p>
+  </header>
+
+  <main>
+    <section id="scannerPanel" class="panel">
+      <div id="reader"></div>
+      <div class="row">
+        <button class="secondary" type="button" onclick="startScanner()">Abrir câmera</button>
+        <button class="secondary" type="button" onclick="showManualEntry()">Digitar ID</button>
+      </div>
+      <div id="manualEntry" class="manual-box hidden">
+        <button class="close-manual" type="button" aria-label="Fechar digitação do ID" onclick="hideManualEntry()">×</button>
+        <label for="manualId">ID do patrimônio</label>
+        <input id="manualId" placeholder="PTL-0001" autocomplete="off">
+        <button class="primary" style="width:100%;margin-top:9px" onclick="lookupManual()">Consultar ID</button>
+      </div>
+    </section>
+
+    <section id="formPanel" class="panel hidden">
+      <label for="id">ID do QR Code</label>
+      <input id="id" readonly>
+
+      <div class="row">
+        <div>
+          <label for="patrimonioGpm">Patrimônio GPM</label>
+          <input id="patrimonioGpm">
+        </div>
+        <div>
+          <label for="patrimonioPmpr">Patrimônio PMPR</label>
+          <input id="patrimonioPmpr">
+        </div>
+      </div>
+
+      <label for="patrimonioPrefeitura">Patrimônio Prefeitura</label>
+      <input id="patrimonioPrefeitura">
+
+      <label for="item">Item *</label>
+      <input id="item" required aria-required="true">
+
+      <label for="localizacao">Localização CB Pontal *</label>
+      <input id="localizacao" required aria-required="true">
+
+      <div class="row">
+        <div>
+          <label for="marca">Marca</label>
+          <input id="marca">
+        </div>
+        <div>
+          <label for="modelo">Modelo</label>
+          <input id="modelo">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="serie">Série</label>
+          <input id="serie">
+        </div>
+        <div>
+          <label for="estado">Estado *</label>
+          <select id="estado" required aria-required="true">
+            <option value="">Selecione</option>
+            <option value="BOM">BOM</option>
+            <option value="REGULAR">REGULAR</option>
+            <option value="RUIM">RUIM</option>
+            <option value="INSERVÍVEL">INSERVÍVEL</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="ultimaVerificacao">Última verificação</label>
+      <input id="ultimaVerificacao" readonly>
+      <div class="small-note">Preenchida automaticamente ao consultar ou salvar.</div>
+
+      <label for="descricao">Descrição</label>
+      <textarea id="descricao"></textarea>
+
+      <label>Foto do material</label>
+      <div class="photo-picker" role="group" aria-label="Escolha como adicionar uma foto">
+        <button class="photo-choice camera-choice" type="button" onclick="openCameraPicker()">
+          <span class="photo-icon" aria-hidden="true">📷</span>
+          <strong>TIRAR FOTO</strong>
+          <small>Abrir câmera</small>
+        </button>
+        <button class="photo-choice gallery-choice" type="button" title="Abrir galeria" aria-label="Abrir galeria" onclick="openGalleryPicker()">
+          <svg class="photo-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 4 12 6h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6Zm10 5H4v9h16V9ZM4 6v1h16V6h-8.8l-2-2H4v2Z"/></svg>
+          <strong>GALERIA</strong>
+          <small>Escolher imagem</small>
+        </button>
+      </div>
+      <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
+      <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
+      <div class="small-note">Use o botão da câmera para tirar uma foto ou o ícone da pasta para escolher uma imagem da galeria. A foto será enviada ao Google Drive quando salvar.</div>
+      <div id="fotoPreviewBox" class="hidden" style="margin-top:10px">
+        <img id="fotoPreview" alt="Prévia da foto do patrimônio" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #d8e0e6">
+      </div>
+      <label for="foto">Link da foto no Google Drive</label>
+      <input id="foto" type="url" readonly placeholder="O link será preenchido após o envio da foto">
+
+      <div class="actions">
+        <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
+        <button class="secondary" onclick="backToScanner()">Voltar ao leitor</button>
+        <button class="danger wide" id="deleteBtn" onclick="removeRecord()">Excluir cadastro</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="noticeToast" class="notice-toast hidden" role="status" aria-live="polite"></div>
+  <div id="loadingOverlay" class="overlay hidden" role="alert" aria-live="assertive" aria-busy="true">
+    <div class="overlay-card"><div class="spinner" aria-hidden="true"></div><h2 id="loadingTitle">Carregando</h2><p id="loadingText">Aguarde…</p></div>
+  </div>
+  <div id="dialogOverlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+    <div class="overlay-card"><h2 id="dialogTitle">Aviso</h2><p id="dialogText"></p><div id="dialogActions" class="dialog-actions"></div></div>
+  </div>
+
+<script>
+  let selectedPhotoDataUrl = '';
+  let photoProcessing = false;
+  let toastTimer = null;
+
+  // Trocar pelo endereço real do leitor publicado no GitHub Pages.
+  const EXTERNAL_SCANNER_URL = 'https://danilozarimniak-cyber.github.io/inventario-cb/';
+  const APPS_SCRIPT_API_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+
+  function apiGet(action, params = {}) {
+    return new Promise((resolve, reject) => {
+      const callbackName = '__inventarioJsonp_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const script = document.createElement('script');
+      const query = new URLSearchParams({ action, callback: callbackName, ...params });
+      let finished = false;
+      const finish = (error, value) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        delete window[callbackName];
+        script.remove();
+        error ? reject(error) : resolve(value);
+      };
+      window[callbackName] = value => finish(null, value);
+      script.onerror = () => finish(new Error('Não foi possível conectar ao serviço do inventário.'));
+      const timer = setTimeout(() => finish(new Error('O serviço demorou para responder. Tente novamente.')), 30000);
+      script.src = APPS_SCRIPT_API_URL + '?' + query.toString();
+      document.body.appendChild(script);
+    });
+  }
+
+  async function apiPost(action, payload) {
+    if (!window.crypto || !crypto.randomUUID) throw new Error('Este navegador não conseguiu iniciar uma operação segura.');
+    const jobId = crypto.randomUUID().replace(/-/g, '');
+    const body = new URLSearchParams({ action, jobId, payload: JSON.stringify(payload) });
+    await fetch(APPS_SCRIPT_API_URL, { method: 'POST', mode: 'no-cors', body });
+
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+      const response = await apiGet('status', { jobId });
+      if (response && response.done) {
+        if (!response.success) throw new Error(response.error || 'A operação não foi concluída.');
+        return response.result;
+      }
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }
+    throw new Error('A operação foi enviada, mas não recebemos a confirmação a tempo. Consulte o cadastro antes de tentar novamente.');
+  }
+
+  const fieldIds = [
+    'patrimonioGpm', 'patrimonioPmpr', 'patrimonioPrefeitura',
+    'item', 'localizacao', 'marca', 'modelo', 'serie',
+    'estado', 'ultimaVerificacao', 'descricao', 'foto'
+  ];
+
+  function setMessage(text, isError = false) {
+    const box = document.getElementById('noticeToast');
+    box.textContent = text;
+    box.className = 'notice-toast' + (isError ? ' error' : ' success');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.add('hidden'), isError ? 6500 : 4200);
+  }
+
+  function hideMessage() {
+    document.getElementById('noticeToast').classList.add('hidden');
+  }
+
+  function showLoading(text, title = 'Carregando') {
+    document.getElementById('loadingTitle').textContent = title;
+    document.getElementById('loadingText').textContent = text || 'Aguarde…';
+    document.getElementById('loadingOverlay').classList.remove('hidden');
+  }
+
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.add('hidden');
+  }
+
+  function showDialog(message, title = 'Aviso', confirmText = 'OK', cancelText = '') {
+    return new Promise(resolve => {
+      const overlay = document.getElementById('dialogOverlay');
+      const actions = document.getElementById('dialogActions');
+      document.getElementById('dialogTitle').textContent = title;
+      document.getElementById('dialogText').textContent = message;
+      actions.innerHTML = '';
+      const finish = value => { overlay.classList.add('hidden'); resolve(value); };
+      if (cancelText) {
+        const cancel = document.createElement('button');
+        cancel.className = 'secondary'; cancel.textContent = cancelText;
+        cancel.onclick = () => finish(false); actions.appendChild(cancel);
+      }
+      const ok = document.createElement('button');
+      ok.className = 'primary'; ok.textContent = confirmText;
+      ok.onclick = () => finish(true); actions.appendChild(ok);
+      overlay.classList.remove('hidden'); ok.focus();
+    });
+  }
+
+  function startScanner() {
+    // A câmera do leitor QR deve ser aberta fora do Apps Script, em página HTTPS própria.
+    if (!EXTERNAL_SCANNER_URL || EXTERNAL_SCANNER_URL.includes('SEU-USUARIO')) {
+      showDialog('O leitor QR não está configurado. Use “Digitar ID” ou configure o endereço HTTPS do leitor.', 'Leitor QR indisponível');
+      return;
+    }
+
+    showLoading('Abrindo o leitor e iniciando a câmera…', 'Abrindo câmera');
+    window.top.location.href = EXTERNAL_SCANNER_URL;
+  }
+
+  async function stopScanner() {
+    // A câmera roda no leitor externo, então não há stream para parar nesta tela.
+    const reader = document.getElementById('reader');
+    if (reader) reader.innerHTML = '';
+  }
+
+  function showManualEntry() {
+    document.getElementById('manualEntry').classList.remove('hidden');
+    document.getElementById('manualId').focus();
+  }
+
+  function hideManualEntry() {
+    document.getElementById('manualEntry').classList.add('hidden');
+    document.getElementById('manualId').value = '';
+  }
+
+  function lookupManual() {
+    lookup(document.getElementById('manualId').value);
+  }
+
+  function lookup(id) {
+    id = String(id || '').trim().toUpperCase();
+    if (!/^PTL-\d{4,}$/.test(id)) {
+      showDialog('Digite um ID válido, por exemplo PTL-0001.', 'ID inválido');
+      return;
+    }
+
+    document.getElementById('scannerPanel').classList.add('hidden');
+    document.getElementById('formPanel').classList.add('hidden');
+    document.getElementById('id').value = id;
+    hideMessage();
+    showLoading('Buscando os dados do patrimônio ' + id + '…');
+
+    apiGet('lookup', { id })
+      .then(response => {
+        if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
+        hideLoading();
+        showRecord(response.result);
+        document.getElementById('formPanel').classList.remove('hidden');
+      })
+      .catch(err => {
+        hideLoading();
+        showDialog(err.message || String(err), 'Não foi possível carregar o cadastro')
+          .then(() => backToScanner());
+      });
+  }
+
+  function showRecord(result) {
+    selectedPhotoDataUrl = '';
+    document.getElementById('fotoArquivo').value = '';
+    document.getElementById('fotoCameraArquivo').value = '';
+    document.getElementById('fotoPreviewBox').classList.add('hidden');
+    const r = result.record || {};
+    document.getElementById('id').value = r.id || '';
+    fieldIds.forEach(key => {
+      const el = document.getElementById(key);
+      if (el) {
+        const value = r[key] == null ? '' : String(r[key]);
+        el.value = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
+      }
+    });
+
+    document.getElementById('deleteBtn').classList.toggle('hidden', !result.found || !result.hasData);
+  }
+
+  function collectData() {
+    const data = { id: document.getElementById('id').value };
+    fieldIds.forEach(key => {
+      if (key !== 'ultimaVerificacao') {
+        const value = document.getElementById(key).value;
+        data[key] = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
+      }
+    });
+    return data;
+  }
+
+  function openCameraPicker() {
+    document.getElementById('fotoCameraArquivo').click();
+  }
+
+  function openGalleryPicker() {
+    document.getElementById('fotoArquivo').click();
+  }
+
+  function save() {
+    const btn = document.getElementById('saveBtn');
+    if (photoProcessing) { setMessage('Aguarde a foto terminar de preparar antes de salvar.', true); return; }
+    const requiredFields = [
+      ['item', 'ITEM'],
+      ['localizacao', 'LOCALIZAÇÃO'],
+      ['estado', 'ESTADO']
+    ];
+    const missingField = requiredFields.find(([id]) => !String(document.getElementById(id).value || '').trim());
+    if (missingField) {
+      showDialog('Preencha o campo obrigatório ' + missingField[1] + '.', 'Campo obrigatório')
+        .then(() => document.getElementById(missingField[0]).focus());
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+    showLoading(selectedPhotoDataUrl ? 'Enviando foto e salvando o cadastro…' : 'Salvando o cadastro…', 'Salvando');
+    const payload = { record: collectData(), photoDataUrl: selectedPhotoDataUrl };
+    apiPost('save', payload)
+      .then(result => {
+        if (selectedPhotoDataUrl && result.foto) document.getElementById('foto').value = result.foto;
+        selectedPhotoDataUrl = '';
+        hideLoading();
+        btn.disabled = false;
+        btn.textContent = 'Salvar e ler próximo QR';
+        showDialog(result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!', 'Concluído')
+          .then(() => backToScanner());
+      })
+      .catch(err => {
+        hideLoading();
+        btn.disabled = false;
+        btn.textContent = 'Salvar e ler próximo QR';
+        setMessage(err.message || String(err), true);
+      });
+  }
+
+  function removeRecord() {
+    const id = document.getElementById('id').value;
+    showDialog('Confirma excluir definitivamente o patrimônio ' + id + '?', 'Confirmar exclusão', 'Excluir', 'Cancelar')
+      .then(confirmed => {
+        if (!confirmed) return;
+        const btn = document.getElementById('deleteBtn');
+        btn.disabled = true;
+        showLoading('Excluindo o cadastro…', 'Excluindo');
+        apiPost('delete', { id })
+          .then(() => {
+            hideLoading(); btn.disabled = false;
+            showDialog('Cadastro excluído.', 'Concluído').then(() => backToScanner());
+          })
+          .catch(err => {
+            hideLoading(); btn.disabled = false;
+            showDialog(err.message || String(err), 'Não foi possível excluir');
+          });
+      });
+  }
+
+  async function backToScanner() {
+    await stopScanner();
+    if (EXTERNAL_SCANNER_URL && !EXTERNAL_SCANNER_URL.includes('SEU-USUARIO')) {
+      window.top.location.href = EXTERNAL_SCANNER_URL;
+      return;
+    }
+    document.getElementById('formPanel').classList.add('hidden');
+    document.getElementById('scannerPanel').classList.remove('hidden');
+    document.getElementById('manualEntry').classList.add('hidden');
+    document.getElementById('manualId').value = '';
+    document.getElementById('reader').innerHTML =
+      '<div class="status">Leitor QR externo ainda não conectado. Use “Digitar ID” ou configure EXTERNAL_SCANNER_URL após publicar scanner.html.</div>';
+  }
+
+  // Prepara a foto e recebe o ID enviado pelo leitor externo (?ptl=PTL-0001).
+  window.addEventListener('load', () => {
+    document.addEventListener('input', event => {
+      const field = event.target;
+      if (!field || (field.tagName !== 'INPUT' && field.tagName !== 'TEXTAREA') || field.readOnly || field.type === 'file') return;
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      const upperValue = field.value.toLocaleUpperCase('pt-BR');
+      if (field.value !== upperValue) {
+        field.value = upperValue;
+        if (start !== null && end !== null) field.setSelectionRange(start, end);
+      }
+    });
+
+    const handlePhotoSelection = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        selectedPhotoDataUrl = '';
+        photoProcessing = false;
+        const saveButton = document.getElementById('saveBtn');
+        saveButton.disabled = false;
+        saveButton.textContent = 'Salvar e ler próximo QR';
+        document.getElementById('fotoPreviewBox').classList.add('hidden');
+        return;
+      }
+      if (!file.type || !file.type.startsWith('image/')) {
+        showDialog('Selecione um arquivo de imagem.', 'Arquivo inválido');
+        event.target.value = '';
+        return;
+      }
+      photoProcessing = true;
+      showLoading('Preparando a foto para envio…', 'Preparando foto');
+      const saveButton = document.getElementById('saveBtn');
+      saveButton.disabled = true;
+      saveButton.textContent = 'Preparando foto...';
+      const fileReader = new FileReader();
+      fileReader.onload = async e => {
+        try {
+          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1600, 0.82);
+          document.getElementById('fotoPreview').src = selectedPhotoDataUrl;
+          document.getElementById('fotoPreviewBox').classList.remove('hidden');
+          document.getElementById('foto').value = '';
+          photoProcessing = false;
+          hideLoading();
+          saveButton.disabled = false;
+          saveButton.textContent = 'Salvar e ler próximo QR';
+          setMessage('Foto pronta. Ao salvar, ela será enviada ao Drive e vinculada ao cadastro.');
+        } catch (error) {
+          photoProcessing = false;
+          hideLoading();
+          saveButton.disabled = false;
+          saveButton.textContent = 'Salvar e ler próximo QR';
+          setMessage('Não foi possível preparar a imagem: ' + error, true);
+        }
+      };
+      fileReader.onerror = () => {
+        photoProcessing = false;
+        hideLoading();
+        saveButton.disabled = false;
+        saveButton.textContent = 'Salvar e ler próximo QR';
+        setMessage('Não foi possível ler a foto. Selecione ou tire a foto novamente.', true);
+      };
+      fileReader.readAsDataURL(file);
+    };
+    document.getElementById('fotoArquivo').addEventListener('change', handlePhotoSelection);
+    document.getElementById('fotoCameraArquivo').addEventListener('change', handlePhotoSelection);
+
+    const params = new URLSearchParams(window.location.search);
+    const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
+    if (scannedId) lookup(scannedId);
+    else document.getElementById('reader').innerHTML = '';
+  });
+
+  function resizePhotoDataUrl(dataUrl, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      image.onerror = () => reject('Imagem inválida.');
+      image.src = dataUrl;
+    });
+  }
+</script>
+</body>
+</html>
+
+
+
+
+

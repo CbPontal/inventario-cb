@@ -96,14 +96,23 @@
           cameraSelect.classList.add('hidden');
           return 0;
         }
-        cameras.forEach((camera, index) => {
+        const rearCameras = cameras.filter(camera => /back|rear|environment|traseir|posterior|facing back/i.test(camera.label || ''));
+        const frontCameras = cameras.filter(camera => /front|user|frontal|frente|selfie|facing user/i.test(camera.label || ''));
+        const availableCameras = rearCameras.length
+          ? rearCameras
+          : (cameras.length === 1 && frontCameras.length === 0 ? cameras : []);
+        if (!availableCameras.length) {
+          cameraSelect.classList.add('hidden');
+          return 0;
+        }
+        availableCameras.forEach((camera, index) => {
           const option = document.createElement('option');
           option.value = camera.id;
           option.textContent = camera.label || ('Câmera ' + (index + 1));
           cameraSelect.appendChild(option);
         });
         cameraSelect.classList.remove('hidden');
-        return cameras.length;
+        return availableCameras.length;
       } catch (err) {
         cameraSelect.classList.add('hidden');
         return 0;

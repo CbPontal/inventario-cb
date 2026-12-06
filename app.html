@@ -59,22 +59,30 @@
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
     .actions .wide { grid-column: 1 / -1; }
     .small-note { font-size: 12px; color: var(--muted); margin-top: 5px; }
-    .photo-product-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: stretch; margin: 0 0 13px; padding: 9px; border: 1px solid var(--border); border-radius: 12px; background: var(--navy); }
-    .photo-visual { position: relative; min-width: 0; min-height: 94px; overflow: hidden; border-radius: 8px; background: var(--navy); }
-    .photo-product-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
-    .photo-product-head strong { font-size: 12px; }
-    .photo-image-frame { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .top-fields, .form-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .top-fields > div, .form-columns > div { min-width: 0; }
+    .photo-product-card { margin: 0 0 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--navy); }
+    .photo-product-head { margin: 0 0 6px; font-size: 12px; font-weight: 700; }
+    .photo-visual { position: relative; height: 126px; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .photo-open { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: var(--navy); }
+    .photo-image-frame { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
     .photo-image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--navy); }
-    .photo-empty { width: 100%; height: 100%; min-height: 94px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
-    .photo-empty .photo-camera-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); font-size: 19px; }
+    .photo-empty { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
+    .photo-empty .photo-camera-icon { font-size: 27px; }
     .photo-empty small { color: var(--muted); font-size: 10px; }
-    .photo-details { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-    .photo-note { margin: 0 0 7px; color: var(--muted); font-size: 10px; line-height: 1.25; }
-    .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .photo-action { min-height: 34px; padding: 5px 6px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid #40566b; border-radius: 7px; background: #26364c; color: #f8fafc; font-size: 10px; font-weight: 700; }
-    .photo-action:first-child { border-color: var(--blue); background: var(--blue); }
-    .photo-action[hidden] { display: none !important; }
-    @media (max-width: 360px) { .photo-product-card { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; } .photo-note { font-size: 9px; } .photo-action { font-size: 9px; } }
+    .photo-pencil { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border: 1px solid #94a3b8; border-radius: 9px; background: rgba(15,23,42,.88); color: #fff; font-size: 18px; }
+    .form-columns label { font-size: 11px; margin-top: 10px; }
+    .form-columns input, .form-columns select { padding: 10px 9px; font-size: 14px; }
+    .photo-modal-card { width: min(460px, 100%); max-height: calc(100vh - 36px); overflow: auto; padding: 14px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; }
+    .photo-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .photo-modal-head h2 { margin: 0; font-size: 17px; }
+    .photo-modal-close { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #334155; color: white; font-size: 20px; }
+    .photo-modal-frame { height: min(58vh, 480px); min-height: 200px; display: grid; place-items: center; overflow: hidden; border-radius: 11px; background: var(--navy); }
+    .photo-modal-frame img { width: 100%; height: 100%; object-fit: contain; background: var(--navy); }
+    .photo-modal-empty { text-align: center; color: var(--muted); }
+    .photo-modal-empty span { display: block; margin-bottom: 8px; font-size: 42px; }
+    .photo-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .photo-modal-actions button { min-height: 36px; padding: 7px 9px; font-size: 12px; }
     .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
     .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
     .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
@@ -93,6 +101,9 @@
       .panel { padding: 13px; }
       .actions { grid-template-columns: 1fr; }
       .actions .wide { grid-column: auto; }
+      .top-fields, .form-columns { gap: 7px; }
+      .top-fields label { font-size: 11px; }
+      .top-fields input { padding: 10px 8px; font-size: 14px; }
     }
   </style>
 </head>
@@ -118,68 +129,47 @@
     </section>
 
     <section id="formPanel" class="panel hidden">
+      <div class="top-fields">
+        <div>
+          <label for="id">ID do QR Code</label>
+          <input id="id" readonly>
+        </div>
+        <div>
+          <label for="ultimaVerificacao">Última verificação</label>
+          <input id="ultimaVerificacao" readonly>
+        </div>
+      </div>
+
       <div class="photo-product-card" aria-label="Foto do patrimônio">
+        <div class="photo-product-head">FOTO DO MATERIAL</div>
         <div class="photo-visual">
-          <div id="photoImageFrame" class="photo-image-frame hidden">
-            <img id="fotoPreview" alt="Foto atual do patrimônio" loading="lazy" decoding="async">
-          </div>
-          <button id="photoEmptyState" class="photo-empty" type="button" onclick="togglePhotoActions()" aria-label="Adicionar foto do patrimônio">
-            <span class="photo-camera-icon" aria-hidden="true">📷</span>
-            <small>SEM FOTO</small>
+          <button class="photo-open" type="button" onclick="openPhotoCard()" aria-label="Ampliar foto do material">
+            <div id="photoImageFrame" class="photo-image-frame hidden"><img id="fotoPreview" alt="Foto atual do patrimônio" loading="lazy" decoding="async"></div>
+            <div id="photoEmptyState" class="photo-empty"><span class="photo-camera-icon" aria-hidden="true">📷</span></div>
           </button>
-        </div>
-        <div class="photo-details">
-          <div class="photo-product-head">
-            <strong>FOTO DO MATERIAL</strong>
-          </div>
-          <p class="photo-note">ADICIONE OU ATUALIZE A FOTO DO PATRIMÔNIO.</p>
-          <div id="photoActions" class="photo-actions" role="group" aria-label="Escolher câmera ou arquivo">
-            <button class="photo-action" type="button" onclick="openCameraPicker()">📷 CÂMERA</button>
-            <button class="photo-action" type="button" onclick="openGalleryPicker()">📁 ARQUIVO</button>
-          </div>
+          <button class="photo-pencil" type="button" onclick="openPhotoCard()" aria-label="Abrir opções de foto">✎</button>
         </div>
       </div>
-
-      <label for="id">ID do QR Code</label>
-      <input id="id" readonly>
-
-      <div class="row">
-        <div>
-          <label for="patrimonioGpm">Patrimônio GPM</label>
-          <input id="patrimonioGpm">
-        </div>
-        <div>
-          <label for="patrimonioPmpr">Patrimônio PMPR</label>
-          <input id="patrimonioPmpr">
-        </div>
-      </div>
-
-      <label for="patrimonioPrefeitura">Patrimônio Prefeitura</label>
-      <input id="patrimonioPrefeitura">
 
       <label for="item">Item *</label>
       <input id="item" required aria-required="true">
 
-      <label for="localizacao">Localização CB Pontal *</label>
-      <input id="localizacao" required aria-required="true">
-
-      <div class="row">
+      <div class="form-columns">
         <div>
           <label for="marca">Marca</label>
           <input id="marca">
-        </div>
-        <div>
           <label for="modelo">Modelo</label>
           <input id="modelo">
-        </div>
-      </div>
-
-      <div class="row">
-        <div>
           <label for="serie">Série</label>
           <input id="serie">
         </div>
         <div>
+          <label for="patrimonioGpm">Patrimônio GPM</label>
+          <input id="patrimonioGpm">
+          <label for="patrimonioPmpr">Patrimônio PMPR</label>
+          <input id="patrimonioPmpr">
+          <label for="patrimonioPrefeitura">Patrimônio Prefeitura</label>
+          <input id="patrimonioPrefeitura">
           <label for="estado">Estado *</label>
           <select id="estado" required aria-required="true">
             <option value="">Selecione</option>
@@ -191,9 +181,8 @@
         </div>
       </div>
 
-      <label for="ultimaVerificacao">Última verificação</label>
-      <input id="ultimaVerificacao" readonly>
-      <div class="small-note">Preenchida automaticamente ao consultar ou salvar.</div>
+      <label for="localizacao">Localização CB Pontal *</label>
+      <input id="localizacao" required aria-required="true">
 
       <label for="descricao">Descrição</label>
       <textarea id="descricao"></textarea>
@@ -216,6 +205,19 @@
   </div>
   <div id="dialogOverlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText">
     <div class="overlay-card"><h2 id="dialogTitle">Aviso</h2><p id="dialogText"></p><div id="dialogActions" class="dialog-actions"></div></div>
+  </div>
+  <div id="photoModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle" onclick="if(event.target===this)closePhotoCard()">
+    <div class="photo-modal-card">
+      <div class="photo-modal-head"><h2 id="photoModalTitle">FOTO DO MATERIAL</h2><button class="photo-modal-close" type="button" aria-label="Fechar foto" onclick="closePhotoCard()">×</button></div>
+      <div class="photo-modal-frame">
+        <img id="photoModalImage" class="hidden" alt="Foto ampliada do patrimônio">
+        <div id="photoModalEmpty" class="photo-modal-empty"><span aria-hidden="true">📷</span><small>SEM FOTO CADASTRADA</small></div>
+      </div>
+      <div class="photo-modal-actions">
+        <button class="primary" type="button" onclick="openCameraPicker()">📷 CÂMERA</button>
+        <button class="secondary" type="button" onclick="openGalleryPicker()">📁 GALERIA</button>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -378,7 +380,6 @@
     selectedPhotoDataUrl = '';
     document.getElementById('fotoArquivo').value = '';
     document.getElementById('fotoCameraArquivo').value = '';
-    document.getElementById('photoActions').classList.add('hidden');
     const r = result.record || {};
     document.getElementById('id').value = r.id || '';
     fieldIds.forEach(key => {
@@ -408,7 +409,6 @@
     const empty = document.getElementById('photoEmptyState');
     const photoUrl = getDriveThumbnailUrl(value);
 
-    document.getElementById('photoActions').classList.remove('hidden');
     if (!photoUrl) {
       image.removeAttribute('src');
       frame.classList.add('hidden');
@@ -426,8 +426,30 @@
     empty.classList.add('hidden');
   }
 
-  function togglePhotoActions() {
-    document.getElementById('photoActions').classList.toggle('hidden');
+  function openPhotoCard() {
+    const modal = document.getElementById('photoModal');
+    const image = document.getElementById('photoModalImage');
+    const empty = document.getElementById('photoModalEmpty');
+    const photoUrl = getDriveThumbnailUrl(selectedPhotoDataUrl || document.getElementById('foto').value);
+    image.onerror = () => {
+      image.onerror = null;
+      image.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    if (photoUrl) {
+      image.src = photoUrl;
+      image.classList.remove('hidden');
+      empty.classList.add('hidden');
+    } else {
+      image.removeAttribute('src');
+      image.classList.add('hidden');
+      empty.classList.remove('hidden');
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function closePhotoCard() {
+    document.getElementById('photoModal').classList.add('hidden');
   }
 
   function collectData() {
@@ -442,12 +464,12 @@
   }
 
   function openCameraPicker() {
-    document.getElementById('photoActions').classList.add('hidden');
+    closePhotoCard();
     document.getElementById('fotoCameraArquivo').click();
   }
 
   function openGalleryPicker() {
-    document.getElementById('photoActions').classList.add('hidden');
+    closePhotoCard();
     document.getElementById('fotoArquivo').click();
   }
 

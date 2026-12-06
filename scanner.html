@@ -142,7 +142,7 @@
       document.getElementById('loadingOverlay').querySelector('strong').textContent = 'Voltando ao início';
       document.getElementById('loadingOverlay').querySelector('p').textContent = 'Aguarde…';
       try { if (qrReader && qrReader.isScanning) await qrReader.stop(); } catch (err) {}
-      window.location.href = APP_URL;
+      window.location.href = APP_URL + '?manual=1';
     }
 
     window.addEventListener('load', startScanner);

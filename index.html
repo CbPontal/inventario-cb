@@ -65,7 +65,7 @@
     .photo-visual { position: relative; height: 126px; overflow: hidden; border-radius: 8px; background: var(--navy); }
     .photo-open { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: var(--navy); }
     .photo-image-frame { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
-    .photo-image-frame img { display: block; width: auto; height: auto; max-width: min(360px, 100%); max-height: 100%; object-fit: contain; background: var(--navy); }
+    .photo-image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; background: var(--navy); }
     .photo-empty { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
     .photo-empty .photo-camera-icon { font-size: 27px; }
     .photo-empty small { color: var(--muted); font-size: 10px; }
@@ -77,7 +77,7 @@
     .photo-modal-head h2 { margin: 0; font-size: 17px; }
     .photo-modal-close { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #334155; color: white; font-size: 20px; }
     .photo-modal-frame { height: min(58vh, 480px); min-height: 200px; display: grid; place-items: center; overflow: hidden; border-radius: 11px; background: var(--navy); }
-    .photo-modal-frame img { width: 100%; height: 100%; object-fit: contain; background: var(--navy); }
+    .photo-modal-frame img { width: 100%; height: 100%; object-fit: contain; object-position: center; background: var(--navy); }
     .photo-modal-empty { text-align: center; color: var(--muted); }
     .photo-modal-empty span { display: block; margin-bottom: 8px; font-size: 42px; }
     .photo-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }

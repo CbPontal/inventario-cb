@@ -155,17 +155,20 @@
       </div>
 
       <label for="item">Item *</label>
-      <input id="item" required aria-required="true">
+      <input id="item" list="itemSuggestions" required aria-required="true" autocomplete="off">
+      <datalist id="itemSuggestions"></datalist>
 
       <div class="form-columns">
         <div>
           <label for="marca">Marca</label>
-          <input id="marca">
+          <input id="marca" list="brandSuggestions" autocomplete="off">
+          <datalist id="brandSuggestions"></datalist>
           <label for="modelo">Modelo</label>
-          <input id="modelo">
+          <input id="modelo" list="modelSuggestions" autocomplete="off">
+          <datalist id="modelSuggestions"></datalist>
           <label for="serie">Série</label>
           <input id="serie">
-          <label for="localizacaoSelect">Localização CB Pontal *</label>
+          <label for="localizacao">Localização CB Pontal *</label>
           <select id="localizacaoSelect" required aria-required="true" onchange="handleLocationChange()">
             <option value="">CARREGANDO LOCAIS...</option>
             <option value="__ADD_LOCATION__">＋ ADICIONAR OUTRO LOCAL</option>
@@ -228,7 +231,7 @@
   <div id="locationModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle" onclick="if(event.target===this)closeLocationModal()">
     <div class="location-add-card">
       <h2 id="locationModalTitle">ADICIONAR LOCAL</h2>
-      <p>Digite o novo local. Ele será incluído na lista após salvar o cadastro.</p>
+      <p>Digite o novo local. Ele aparecerá nas opções após salvar o cadastro.</p>
       <label for="newLocationInput">Novo local</label>
       <input id="newLocationInput" autocomplete="off" placeholder="EX.: SALA DE MATERIAIS">
       <div class="location-add-actions">
@@ -380,17 +383,25 @@
     hideMessage();
     showLoading('Buscando os dados do patrimônio ' + id + '…');
 
-    const locationsRequest = apiGet('locations')
+    const suggestionsRequest = apiGet('suggestions')
       .then(response => {
-        if (!response || !response.success) throw new Error(response && response.error || 'Não foi possível carregar os locais.');
-        cachedLocations = normalizeLocations(response.result && response.result.locations || []);
-      })
-      .catch(err => {
-        cachedLocations = [];
-        setMessage('Não foi possível carregar a lista de locais. Você ainda pode adicionar um local.', true);
+        if (!response || !response.success) throw new Error(response && response.error || 'Não foi possível carregar as sugestões.');
+        populateSuggestions(response.result || {});
+      }).catch(() => {
+        populateSuggestions({});
+        setMessage('As sugestões não carregaram. Você ainda pode digitar livremente nos campos.', true);
       });
 
-    Promise.all([apiGet('lookup', { id }), locationsRequest])
+    const locationsRequest = apiGet('locations')
+      .then(response => {
+        if (!response || !response.success) throw new Error('Não foi possível carregar os locais.');
+        cachedLocations = normalizeLocations(response.result && response.result.locations || []);
+      }).catch(() => {
+        cachedLocations = [];
+        setMessage('Os locais não carregaram. Você ainda pode adicionar um local.', true);
+      });
+
+    Promise.all([apiGet('lookup', { id }), suggestionsRequest, locationsRequest])
       .then(([response]) => {
         if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
         hideLoading();
@@ -482,6 +493,27 @@
     document.getElementById('photoModal').classList.add('hidden');
   }
 
+  function populateSuggestions(data) {
+    const maps = {
+      item: 'itemSuggestions',
+      marca: 'brandSuggestions',
+      modelo: 'modelSuggestions'
+    };
+    Object.entries(maps).forEach(([key, listId]) => {
+      const list = document.getElementById(listId);
+      const values = Array.isArray(data[key]) ? data[key] : [];
+      const unique = Array.from(new Set(values
+        .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'))
+        .filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      list.replaceChildren(...unique.map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+      }));
+    });
+  }
+
   function normalizeLocation(value) {
     return String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
   }
@@ -497,7 +529,6 @@
 
   function populateLocationOptions(locations, selectedValue = '') {
     const select = document.getElementById('localizacaoSelect');
-    const hiddenValue = document.getElementById('localizacao');
     const selected = normalizeLocation(selectedValue);
     const unique = normalizeLocations(locations);
     if (selected && !unique.includes(selected)) unique.push(selected);
@@ -507,7 +538,7 @@
     cachedLocations.forEach(location => select.add(new Option(location, location)));
     select.add(new Option('＋ ADICIONAR OUTRO LOCAL', '__ADD_LOCATION__'));
     select.value = selected;
-    hiddenValue.value = selected;
+    document.getElementById('localizacao').value = selected;
   }
 
   function handleLocationChange() {

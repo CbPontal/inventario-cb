@@ -62,11 +62,10 @@
     .top-fields, .form-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     .top-fields > div, .form-columns > div { min-width: 0; }
     .photo-product-card { margin: 0 0 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--navy); }
-    .photo-product-head { margin: 0 0 6px; font-size: 12px; font-weight: 700; }
     .photo-visual { position: relative; height: 126px; overflow: hidden; border-radius: 8px; background: var(--navy); }
     .photo-open { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: var(--navy); }
     .photo-image-frame { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
-    .photo-image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--navy); }
+    .photo-image-frame img { display: block; width: auto; height: auto; max-width: min(360px, 100%); max-height: 100%; object-fit: contain; background: var(--navy); }
     .photo-empty { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
     .photo-empty .photo-camera-icon { font-size: 27px; }
     .photo-empty small { color: var(--muted); font-size: 10px; }
@@ -83,6 +82,11 @@
     .photo-modal-empty span { display: block; margin-bottom: 8px; font-size: 42px; }
     .photo-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .photo-modal-actions button { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+    .location-add-card { width: min(380px, 100%); padding: 20px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; }
+    .location-add-card h2 { margin: 0 0 8px; }
+    .location-add-card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    .location-add-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .location-add-actions button { flex: 1; padding: 9px; min-height: 38px; font-size: 13px; }
     .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
     .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
     .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
@@ -141,7 +145,6 @@
       </div>
 
       <div class="photo-product-card" aria-label="Foto do patrimônio">
-        <div class="photo-product-head">FOTO DO MATERIAL</div>
         <div class="photo-visual">
           <button class="photo-open" type="button" onclick="openPhotoCard()" aria-label="Ampliar foto do material">
             <div id="photoImageFrame" class="photo-image-frame hidden"><img id="fotoPreview" alt="Foto atual do patrimônio" loading="lazy" decoding="async"></div>
@@ -162,6 +165,12 @@
           <input id="modelo">
           <label for="serie">Série</label>
           <input id="serie">
+          <label for="localizacaoSelect">Localização CB Pontal *</label>
+          <select id="localizacaoSelect" required aria-required="true" onchange="handleLocationChange()">
+            <option value="">CARREGANDO LOCAIS...</option>
+            <option value="__ADD_LOCATION__">＋ ADICIONAR OUTRO LOCAL</option>
+          </select>
+          <input id="localizacao" type="hidden">
         </div>
         <div>
           <label for="patrimonioGpm">Patrimônio GPM</label>
@@ -180,9 +189,6 @@
           </select>
         </div>
       </div>
-
-      <label for="localizacao">Localização CB Pontal *</label>
-      <input id="localizacao" required aria-required="true">
 
       <label for="descricao">Descrição</label>
       <textarea id="descricao"></textarea>
@@ -219,11 +225,24 @@
       </div>
     </div>
   </div>
+  <div id="locationModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle" onclick="if(event.target===this)closeLocationModal()">
+    <div class="location-add-card">
+      <h2 id="locationModalTitle">ADICIONAR LOCAL</h2>
+      <p>Digite o novo local. Ele será incluído na lista após salvar o cadastro.</p>
+      <label for="newLocationInput">Novo local</label>
+      <input id="newLocationInput" autocomplete="off" placeholder="EX.: SALA DE MATERIAIS">
+      <div class="location-add-actions">
+        <button class="secondary" type="button" onclick="closeLocationModal()">Cancelar</button>
+        <button class="primary" type="button" onclick="addLocationOption()">Adicionar</button>
+      </div>
+    </div>
+  </div>
 
 <script>
   let selectedPhotoDataUrl = '';
   let photoProcessing = false;
   let toastTimer = null;
+  let cachedLocations = [];
 
   // Trocar pelo endereço real do leitor publicado no GitHub Pages.
   const EXTERNAL_SCANNER_URL = 'https://cbpontal.github.io/inventario-cb/scanner.html';
@@ -361,8 +380,18 @@
     hideMessage();
     showLoading('Buscando os dados do patrimônio ' + id + '…');
 
-    apiGet('lookup', { id })
+    const locationsRequest = apiGet('locations')
       .then(response => {
+        if (!response || !response.success) throw new Error(response && response.error || 'Não foi possível carregar os locais.');
+        cachedLocations = normalizeLocations(response.result && response.result.locations || []);
+      })
+      .catch(err => {
+        cachedLocations = [];
+        setMessage('Não foi possível carregar a lista de locais. Você ainda pode adicionar um local.', true);
+      });
+
+    Promise.all([apiGet('lookup', { id }), locationsRequest])
+      .then(([response]) => {
         if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
         hideLoading();
         showRecord(response.result);
@@ -389,6 +418,7 @@
         el.value = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
       }
     });
+    populateLocationOptions(cachedLocations, r.localizacao || '');
     renderMaterialPhoto(document.getElementById('foto').value);
 
     document.getElementById('deleteBtn').classList.toggle('hidden', !result.found || !result.hasData);
@@ -452,6 +482,69 @@
     document.getElementById('photoModal').classList.add('hidden');
   }
 
+  function normalizeLocation(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
+  }
+
+  function normalizeLocations(values) {
+    const unique = new Map();
+    (Array.isArray(values) ? values : []).forEach(value => {
+      const location = normalizeLocation(value);
+      if (location && !unique.has(location)) unique.set(location, location);
+    });
+    return Array.from(unique.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+
+  function populateLocationOptions(locations, selectedValue = '') {
+    const select = document.getElementById('localizacaoSelect');
+    const hiddenValue = document.getElementById('localizacao');
+    const selected = normalizeLocation(selectedValue);
+    const unique = normalizeLocations(locations);
+    if (selected && !unique.includes(selected)) unique.push(selected);
+    cachedLocations = normalizeLocations(unique);
+    select.innerHTML = '';
+    select.add(new Option('SELECIONE UMA LOCALIZAÇÃO', ''));
+    cachedLocations.forEach(location => select.add(new Option(location, location)));
+    select.add(new Option('＋ ADICIONAR OUTRO LOCAL', '__ADD_LOCATION__'));
+    select.value = selected;
+    hiddenValue.value = selected;
+  }
+
+  function handleLocationChange() {
+    const select = document.getElementById('localizacaoSelect');
+    if (select.value === '__ADD_LOCATION__') {
+      select.value = document.getElementById('localizacao').value;
+      openLocationModal();
+      return;
+    }
+    document.getElementById('localizacao').value = select.value;
+  }
+
+  function openLocationModal() {
+    const input = document.getElementById('newLocationInput');
+    input.value = '';
+    document.getElementById('locationModal').classList.remove('hidden');
+    setTimeout(() => input.focus(), 0);
+  }
+
+  function closeLocationModal() {
+    document.getElementById('locationModal').classList.add('hidden');
+  }
+
+  function addLocationOption() {
+    const input = document.getElementById('newLocationInput');
+    const location = normalizeLocation(input.value);
+    if (!location) {
+      showDialog('Digite o nome do local antes de adicionar.', 'Local não informado');
+      input.focus();
+      return;
+    }
+    if (!cachedLocations.includes(location)) cachedLocations.push(location);
+    populateLocationOptions(cachedLocations, location);
+    closeLocationModal();
+    setMessage('Local selecionado. Ele será registrado na planilha ao salvar o cadastro.');
+  }
+
   function collectData() {
     const data = { id: document.getElementById('id').value };
     fieldIds.forEach(key => {
@@ -484,7 +577,7 @@
     const missingField = requiredFields.find(([id]) => !String(document.getElementById(id).value || '').trim());
     if (missingField) {
       showDialog('Preencha o campo obrigatório ' + missingField[1] + '.', 'Campo obrigatório')
-        .then(() => document.getElementById(missingField[0]).focus());
+        .then(() => document.getElementById(missingField[0] === 'localizacao' ? 'localizacaoSelect' : missingField[0]).focus());
       return;
     }
     btn.disabled = true;

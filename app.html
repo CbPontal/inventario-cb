@@ -59,14 +59,22 @@
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
     .actions .wide { grid-column: 1 / -1; }
     .small-note { font-size: 12px; color: var(--muted); margin-top: 5px; }
-    .photo-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 7px; }
-    .photo-choice { min-width: 0; min-height: 112px; padding: 13px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px solid #3b5269; border-radius: 12px; text-align: center; }
-    .photo-choice.camera-choice { background: #24577a; color: #fff; }
-    .photo-choice.gallery-choice { background: #27364c; color: #f8fafc; }
-    .photo-choice .photo-icon { width: 27px; height: 27px; font-size: 24px; line-height: 1; }
-    .photo-choice svg.photo-icon { padding: 2px; color: #bfdbfe; }
-    .photo-choice strong { font-size: 12px; line-height: 1.2; }
-    .photo-choice small { color: #dbe8f2; font-size: 11px; font-weight: 400; line-height: 1.2; }
+    .photo-product-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: stretch; margin: 0 0 13px; padding: 9px; border: 1px solid var(--border); border-radius: 12px; background: var(--navy); }
+    .photo-visual { position: relative; min-width: 0; min-height: 94px; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .photo-product-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+    .photo-product-head strong { font-size: 12px; }
+    .photo-image-frame { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .photo-image-frame img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--navy); }
+    .photo-empty { width: 100%; height: 100%; min-height: 94px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
+    .photo-empty .photo-camera-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); font-size: 19px; }
+    .photo-empty small { color: var(--muted); font-size: 10px; }
+    .photo-details { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    .photo-note { margin: 0 0 7px; color: var(--muted); font-size: 10px; line-height: 1.25; }
+    .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .photo-action { min-height: 34px; padding: 5px 6px; display: flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid #40566b; border-radius: 7px; background: #26364c; color: #f8fafc; font-size: 10px; font-weight: 700; }
+    .photo-action:first-child { border-color: var(--blue); background: var(--blue); }
+    .photo-action[hidden] { display: none !important; }
+    @media (max-width: 360px) { .photo-product-card { grid-template-columns: 88px minmax(0, 1fr); gap: 8px; } .photo-note { font-size: 9px; } .photo-action { font-size: 9px; } }
     .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
     .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
     .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
@@ -110,6 +118,28 @@
     </section>
 
     <section id="formPanel" class="panel hidden">
+      <div class="photo-product-card" aria-label="Foto do patrimônio">
+        <div class="photo-visual">
+          <div id="photoImageFrame" class="photo-image-frame hidden">
+            <img id="fotoPreview" alt="Foto atual do patrimônio" loading="lazy" decoding="async">
+          </div>
+          <button id="photoEmptyState" class="photo-empty" type="button" onclick="togglePhotoActions()" aria-label="Adicionar foto do patrimônio">
+            <span class="photo-camera-icon" aria-hidden="true">📷</span>
+            <small>SEM FOTO</small>
+          </button>
+        </div>
+        <div class="photo-details">
+          <div class="photo-product-head">
+            <strong>FOTO DO MATERIAL</strong>
+          </div>
+          <p class="photo-note">ADICIONE OU ATUALIZE A FOTO DO PATRIMÔNIO.</p>
+          <div id="photoActions" class="photo-actions" role="group" aria-label="Escolher câmera ou arquivo">
+            <button class="photo-action" type="button" onclick="openCameraPicker()">📷 CÂMERA</button>
+            <button class="photo-action" type="button" onclick="openGalleryPicker()">📁 ARQUIVO</button>
+          </div>
+        </div>
+      </div>
+
       <label for="id">ID do QR Code</label>
       <input id="id" readonly>
 
@@ -168,27 +198,9 @@
       <label for="descricao">Descrição</label>
       <textarea id="descricao"></textarea>
 
-      <label>Foto do material</label>
-      <div class="photo-picker" role="group" aria-label="Escolha como adicionar uma foto">
-        <button class="photo-choice camera-choice" type="button" onclick="openCameraPicker()">
-          <span class="photo-icon" aria-hidden="true">📷</span>
-          <strong>TIRAR FOTO</strong>
-          <small>Abrir câmera</small>
-        </button>
-        <button class="photo-choice gallery-choice" type="button" title="Abrir galeria" aria-label="Abrir galeria" onclick="openGalleryPicker()">
-          <svg class="photo-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 4 12 6h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h6Zm10 5H4v9h16V9ZM4 6v1h16V6h-8.8l-2-2H4v2Z"/></svg>
-          <strong>GALERIA</strong>
-          <small>Escolher imagem</small>
-        </button>
-      </div>
       <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
       <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
-      <div class="small-note">Use o botão da câmera para tirar uma foto ou o ícone da pasta para escolher uma imagem da galeria. A foto será enviada ao Google Drive quando salvar.</div>
-      <div id="fotoPreviewBox" class="hidden" style="margin-top:10px">
-        <img id="fotoPreview" alt="Prévia da foto do patrimônio" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;border:1px solid #d8e0e6">
-      </div>
-      <label for="foto">Link da foto no Google Drive</label>
-      <input id="foto" type="url" readonly placeholder="O link será preenchido após o envio da foto">
+      <input id="foto" class="hidden" type="url" readonly placeholder="Link da foto no Drive">
 
       <div class="actions">
         <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
@@ -353,6 +365,7 @@
         hideLoading();
         showRecord(response.result);
         document.getElementById('formPanel').classList.remove('hidden');
+        document.querySelector('header').classList.add('hidden');
       })
       .catch(err => {
         hideLoading();
@@ -365,7 +378,7 @@
     selectedPhotoDataUrl = '';
     document.getElementById('fotoArquivo').value = '';
     document.getElementById('fotoCameraArquivo').value = '';
-    document.getElementById('fotoPreviewBox').classList.add('hidden');
+    document.getElementById('photoActions').classList.add('hidden');
     const r = result.record || {};
     document.getElementById('id').value = r.id || '';
     fieldIds.forEach(key => {
@@ -375,8 +388,46 @@
         el.value = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
       }
     });
+    renderMaterialPhoto(document.getElementById('foto').value);
 
     document.getElementById('deleteBtn').classList.toggle('hidden', !result.found || !result.hasData);
+  }
+
+  function getDriveThumbnailUrl(value) {
+    const url = String(value || '').trim();
+    if (!url || url.startsWith('data:image/')) return url;
+    const match = url.match(/(?:[?&]id=|\/d\/)([A-Za-z0-9_-]{20,})/);
+    return match
+      ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(match[1]) + '&sz=w1200'
+      : url;
+  }
+
+  function renderMaterialPhoto(value) {
+    const image = document.getElementById('fotoPreview');
+    const frame = document.getElementById('photoImageFrame');
+    const empty = document.getElementById('photoEmptyState');
+    const photoUrl = getDriveThumbnailUrl(value);
+
+    document.getElementById('photoActions').classList.remove('hidden');
+    if (!photoUrl) {
+      image.removeAttribute('src');
+      frame.classList.add('hidden');
+      empty.classList.remove('hidden');
+      return;
+    }
+
+    image.onerror = () => {
+      image.onerror = null;
+      frame.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    image.src = photoUrl;
+    frame.classList.remove('hidden');
+    empty.classList.add('hidden');
+  }
+
+  function togglePhotoActions() {
+    document.getElementById('photoActions').classList.toggle('hidden');
   }
 
   function collectData() {
@@ -391,10 +442,12 @@
   }
 
   function openCameraPicker() {
+    document.getElementById('photoActions').classList.add('hidden');
     document.getElementById('fotoCameraArquivo').click();
   }
 
   function openGalleryPicker() {
+    document.getElementById('photoActions').classList.add('hidden');
     document.getElementById('fotoArquivo').click();
   }
 
@@ -490,7 +543,7 @@
         const saveButton = document.getElementById('saveBtn');
         saveButton.disabled = false;
         saveButton.textContent = 'Salvar e ler próximo QR';
-        document.getElementById('fotoPreviewBox').classList.add('hidden');
+        renderMaterialPhoto(document.getElementById('foto').value);
         return;
       }
       if (!file.type || !file.type.startsWith('image/')) {
@@ -507,9 +560,8 @@
       fileReader.onload = async e => {
         try {
           selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1600, 0.82);
-          document.getElementById('fotoPreview').src = selectedPhotoDataUrl;
-          document.getElementById('fotoPreviewBox').classList.remove('hidden');
           document.getElementById('foto').value = '';
+          renderMaterialPhoto(selectedPhotoDataUrl);
           photoProcessing = false;
           hideLoading();
           saveButton.disabled = false;
@@ -518,6 +570,7 @@
         } catch (error) {
           photoProcessing = false;
           hideLoading();
+          renderMaterialPhoto(document.getElementById('foto').value);
           saveButton.disabled = false;
           saveButton.textContent = 'Salvar e ler próximo QR';
           setMessage('Não foi possível preparar a imagem: ' + error, true);
@@ -526,6 +579,7 @@
       fileReader.onerror = () => {
         photoProcessing = false;
         hideLoading();
+        renderMaterialPhoto(document.getElementById('foto').value);
         saveButton.disabled = false;
         saveButton.textContent = 'Salvar e ler próximo QR';
         setMessage('Não foi possível ler a foto. Selecione ou tire a foto novamente.', true);

@@ -758,7 +758,10 @@
     const params = new URLSearchParams(window.location.search);
     const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
     if (scannedId) lookup(scannedId);
-    else document.getElementById('reader').innerHTML = '';
+    else {
+      document.getElementById('reader').innerHTML = '';
+      if (params.get('manual') === '1') showManualEntry();
+    }
   });
 
   function resizePhotoDataUrl(dataUrl, maxSide, quality) {

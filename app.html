@@ -403,29 +403,14 @@
     hideMessage();
     showLoading('Buscando os dados do patrimônio ' + id + '…');
 
-    const suggestionsRequest = apiGet('suggestions')
+    apiGet('bootstrap', { id })
       .then(response => {
-        if (!response || !response.success) throw new Error(response && response.error || 'Não foi possível carregar as sugestões.');
-        populateSuggestions(response.result || {});
-      }).catch(() => {
-        populateSuggestions({});
-        setMessage('As sugestões não carregaram. Você ainda pode digitar livremente nos campos.', true);
-      });
-
-    const locationsRequest = apiGet('locations')
-      .then(response => {
-        if (!response || !response.success) throw new Error('Não foi possível carregar os locais.');
-        cachedLocations = normalizeLocations(response.result && response.result.locations || []);
-      }).catch(() => {
-        cachedLocations = [];
-        setMessage('Os locais não carregaram. Você ainda pode adicionar um local.', true);
-      });
-
-    Promise.all([apiGet('lookup', { id }), suggestionsRequest, locationsRequest])
-      .then(([response]) => {
         if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
+        const data = response.result || {};
+        cachedLocations = normalizeLocations(data.locations || []);
+        populateSuggestions(data.suggestions || {});
         hideLoading();
-        showRecord(response.result);
+        showRecord(data.record || {});
         document.getElementById('formPanel').classList.remove('hidden');
         document.querySelector('header').classList.add('hidden');
       })
@@ -758,7 +743,10 @@
     const params = new URLSearchParams(window.location.search);
     const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
     if (scannedId) lookup(scannedId);
-    else document.getElementById('reader').innerHTML = '';
+    else {
+      document.getElementById('reader').innerHTML = '';
+      if (params.get('manual') === '1') showManualEntry();
+    }
   });
 
   function resizePhotoDataUrl(dataUrl, maxSide, quality) {

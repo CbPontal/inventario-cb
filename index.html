@@ -710,7 +710,7 @@
       const fileReader = new FileReader();
       fileReader.onload = async e => {
         try {
-          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1600, 0.82);
+          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1280, 0.78);
           document.getElementById('foto').value = '';
           renderMaterialPhoto(selectedPhotoDataUrl);
           photoProcessing = false;

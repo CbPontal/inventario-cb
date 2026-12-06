@@ -127,7 +127,7 @@
       <div id="manualEntry" class="manual-box hidden">
         <button class="close-manual" type="button" aria-label="Fechar digitação do ID" onclick="hideManualEntry()">×</button>
         <label for="manualId">ID do patrimônio</label>
-        <input id="manualId" placeholder="PTL-0001" autocomplete="off">
+        <input id="manualId" placeholder="PTL-0001" inputmode="numeric" maxlength="24" autocomplete="off" oninput="formatManualId(this)">
         <button class="primary" style="width:100%;margin-top:9px" onclick="lookupManual()">Consultar ID</button>
       </div>
     </section>
@@ -366,16 +366,33 @@
     document.getElementById('manualId').value = '';
   }
 
+  function formatManualId(input) {
+    const raw = String(input.value || '').toUpperCase().replace(/\s+/g, '');
+    if (!raw) return;
+    if (/^P(?:T(?:L(?:-)?)?)?$/.test(raw)) {
+      input.value = raw;
+      return;
+    }
+    const suffix = raw.startsWith('PTL') ? raw.slice(3).replace(/^-/, '') : raw;
+    const digits = suffix.replace(/\D/g, '').slice(0, 20);
+    const digitsBeforeCaret = raw.slice(0, input.selectionStart || raw.length).replace(/\D/g, '').length;
+    input.value = digits ? 'PTL-' + digits : '';
+    const caret = Math.min(input.value.length, 4 + digitsBeforeCaret);
+    input.setSelectionRange(caret, caret);
+  }
+
   function lookupManual() {
     lookup(document.getElementById('manualId').value);
   }
 
   function lookup(id) {
-    id = String(id || '').trim().toUpperCase();
-    if (!/^PTL-\d{4,}$/.test(id)) {
+    const rawId = String(id || '').trim().toUpperCase();
+    const idMatch = rawId.match(/^(?:PTL-?)?(\d{4,})$/);
+    if (!idMatch) {
       showDialog('Digite um ID válido, por exemplo PTL-0001.', 'ID inválido');
       return;
     }
+    id = 'PTL-' + idMatch[1];
 
     document.getElementById('scannerPanel').classList.add('hidden');
     document.getElementById('formPanel').classList.add('hidden');

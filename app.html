@@ -127,7 +127,7 @@
       <div id="manualEntry" class="manual-box hidden">
         <button class="close-manual" type="button" aria-label="Fechar digitação do ID" onclick="hideManualEntry()">×</button>
         <label for="manualId">ID do patrimônio</label>
-        <input id="manualId" placeholder="PTL-0001" inputmode="numeric" maxlength="24" autocomplete="off" oninput="formatManualId(this)">
+        <input id="manualId" value="PTL-" placeholder="PTL-0001" inputmode="numeric" maxlength="24" autocomplete="off" oninput="formatManualId(this)">
         <button class="primary" style="width:100%;margin-top:9px" onclick="lookupManual()">Consultar ID</button>
       </div>
     </section>
@@ -358,12 +358,15 @@
 
   function showManualEntry() {
     document.getElementById('manualEntry').classList.remove('hidden');
-    document.getElementById('manualId').focus();
+    const input = document.getElementById('manualId');
+    if (!input.value) input.value = 'PTL-';
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
   }
 
   function hideManualEntry() {
     document.getElementById('manualEntry').classList.add('hidden');
-    document.getElementById('manualId').value = '';
+    document.getElementById('manualId').value = 'PTL-';
   }
 
   function formatManualId(input) {

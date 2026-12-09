@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Inventário CB Pontal">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <title>Inventário CB Pontal</title>
+  <style>
+    :root {
+      --navy: #1e293b;
+      --blue: #24577a;
+      --bg: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --danger: #fca5a5;
+      --green: #86efac;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    header {
+      background: var(--navy); color: white; padding: 18px 16px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 21px; }
+    header p { margin: 6px 0 0; font-size: 13px; opacity: .85; }
+    main { width: min(720px, 100%); margin: 0 auto; padding: 16px; }
+    .panel {
+      background: var(--navy); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 25px rgba(0,0,0,.22);
+    }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    #reader { width: 100%; overflow: hidden; border-radius: 10px; }
+    .row { display: flex; gap: 9px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 130px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 5px; }
+    input, textarea, select {
+      width: 100%; border: 1px solid #475569; border-radius: 9px;
+      padding: 12px; font-size: 16px; background: #0f172a; color: var(--text);
+    }
+    input[readonly] { background: #334155; color: #e2e8f0; font-weight: 700; }
+    textarea { min-height: 84px; resize: vertical; }
+    button {
+      border: 0; border-radius: 9px; padding: 13px 15px; font-size: 15px;
+      font-weight: 700; cursor: pointer; min-height: 45px;
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .primary { background: var(--blue); color: white; }
+    .secondary { background: #e8eef2; color: var(--navy); }
+    .danger { background: #7f1d1d; color: #fee2e2; border: 1px solid #b91c1c; }
+    .success { color: var(--green); font-weight: 700; }
+    .status { padding: 10px 12px; border-radius: 9px; background: #334155; color: #e2e8f0; margin: 10px 0; font-size: 14px; }
+    .hidden { display: none !important; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
+    .actions .wide { grid-column: 1 / -1; }
+    .small-note { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .top-fields, .form-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .top-fields > div, .form-columns > div { min-width: 0; }
+    .photo-product-card { margin: 10px 0 12px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--navy); }
+    .photo-visual { position: relative; display: grid; place-items: center; height: 160px; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .photo-open { display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px; background: var(--navy); }
+    .photo-image-frame { width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: var(--navy); }
+    .photo-image-frame img { display: block; width: auto !important; height: auto !important; max-width: min(300px, 100%) !important; max-height: 145px !important; object-fit: contain !important; object-position: center; background: var(--navy); }
+    .photo-empty { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #647d92; border-radius: 8px; background: var(--navy); color: #e2e8f0; }
+    .photo-empty .photo-camera-icon { font-size: 27px; }
+    .photo-empty small { color: var(--muted); font-size: 10px; }
+    .photo-pencil { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border: 1px solid #94a3b8; border-radius: 9px; background: rgba(15,23,42,.88); color: #fff; font-size: 18px; }
+    .form-columns label { font-size: 11px; margin-top: 10px; }
+    .form-columns input, .form-columns select { padding: 10px 9px; font-size: 14px; }
+    .photo-modal-card { width: min(460px, 100%); max-height: calc(100vh - 36px); overflow: auto; padding: 14px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; }
+    .photo-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .photo-modal-head h2 { margin: 0; font-size: 17px; }
+    .photo-modal-close { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #334155; color: white; font-size: 20px; }
+    .photo-modal-frame { height: min(58vh, 480px); min-height: 200px; display: grid; place-items: center; overflow: hidden; border-radius: 11px; background: var(--navy); }
+    .photo-modal-frame img { width: 100%; height: 100%; object-fit: contain; object-position: center; background: var(--navy); }
+    .photo-modal-empty { text-align: center; color: var(--muted); }
+    .photo-modal-empty span { display: block; margin-bottom: 8px; font-size: 42px; }
+    .photo-modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .photo-modal-actions button { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+    .location-add-card { width: min(380px, 100%); padding: 20px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; }
+    .location-add-card h2 { margin: 0 0 8px; }
+    .location-add-card p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    .location-add-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .location-add-actions button { flex: 1; padding: 9px; min-height: 38px; font-size: 13px; }
+    .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
+    .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
+    .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
+    .notice-toast.error { border-color: #b91c1c; background: #7f1d1d; color: #fee2e2; }
+    .notice-toast.success { border-color: #166534; background: #14532d; color: #dcfce7; }
+    .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.62); }
+    .overlay-card { width: min(420px, 100%); padding: 22px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; text-align: center; }
+    .overlay-card h2 { margin: 0 0 10px; }
+    .overlay-card p { margin: 0; line-height: 1.5; }
+    .spinner { width: 38px; height: 38px; margin: 0 auto 14px; border: 4px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .dialog-actions { display: flex; gap: 10px; margin-top: 18px; }
+    .dialog-actions button { flex: 1; }
+    @media (max-width: 420px) {
+      main { padding: 10px; }
+      .panel { padding: 13px; }
+      .actions { grid-template-columns: 1fr; }
+      .actions .wide { grid-column: auto; }
+      .top-fields, .form-columns { gap: 7px; }
+      .top-fields label { font-size: 11px; }
+      .top-fields input { padding: 10px 8px; font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Inventário CB Pontal</h1>
+    <p>Consulta e cadastro de patrimônios</p>
+  </header>
+
+  <main>
+    <section id="scannerPanel" class="panel">
+      <div id="reader"></div>
+      <div class="row">
+        <button class="secondary" type="button" onclick="startScanner()">Abrir câmera</button>
+        <button class="secondary" type="button" onclick="showManualEntry()">Digitar ID</button>
+      </div>
+      <div id="manualEntry" class="manual-box hidden">
+        <button class="close-manual" type="button" aria-label="Fechar digitação do ID" onclick="hideManualEntry()">×</button>
+        <label for="manualId">ID do patrimônio</label>
+        <input id="manualId" value="PTL-" placeholder="PTL-0001" inputmode="numeric" maxlength="24" autocomplete="off" oninput="formatManualId(this)">
+        <button class="primary" style="width:100%;margin-top:9px" onclick="lookupManual()">Consultar ID</button>
+      </div>
+    </section>
+
+    <section id="formPanel" class="panel hidden">
+      <div class="top-fields">
+        <div>
+          <label for="id">ID do QR Code</label>
+          <input id="id" readonly>
+        </div>
+        <div>
+          <label for="ultimaVerificacao">Última verificação</label>
+          <input id="ultimaVerificacao" readonly>
+        </div>
+      </div>
+
+      <div class="photo-product-card" aria-label="Foto do patrimônio">
+        <div class="photo-visual">
+          <button class="photo-open" type="button" onclick="openPhotoCard()" aria-label="Ampliar foto do material">
+            <div id="photoImageFrame" class="photo-image-frame hidden"><img id="fotoPreview" alt="Foto atual do patrimônio" loading="lazy" decoding="async"></div>
+            <div id="photoEmptyState" class="photo-empty"><span class="photo-camera-icon" aria-hidden="true">📷</span></div>
+          </button>
+          <button class="photo-pencil" type="button" onclick="openPhotoCard()" aria-label="Abrir opções de foto">✎</button>
+        </div>
+      </div>
+
+      <label for="item">Item *</label>
+      <input id="item" list="itemSuggestions" required aria-required="true" autocomplete="off">
+      <datalist id="itemSuggestions"></datalist>
+
+      <div class="form-columns">
+        <div>
+          <label for="marca">Marca</label>
+          <input id="marca" list="brandSuggestions" autocomplete="off">
+          <datalist id="brandSuggestions"></datalist>
+          <label for="modelo">Modelo</label>
+          <input id="modelo" list="modelSuggestions" autocomplete="off">
+          <datalist id="modelSuggestions"></datalist>
+          <label for="serie">Série</label>
+          <input id="serie">
+          <label for="localizacao">Localização CB Pontal *</label>
+          <select id="localizacaoSelect" required aria-required="true" onchange="handleLocationChange()">
+            <option value="">CARREGANDO LOCAIS...</option>
+            <option value="__ADD_LOCATION__">＋ ADICIONAR OUTRO LOCAL</option>
+          </select>
+          <input id="localizacao" type="hidden">
+        </div>
+        <div>
+          <label for="patrimonioGpm">Patrimônio GPM</label>
+          <input id="patrimonioGpm">
+          <label for="patrimonioPmpr">Patrimônio PMPR</label>
+          <input id="patrimonioPmpr">
+          <label for="patrimonioPrefeitura">Patrimônio Prefeitura</label>
+          <input id="patrimonioPrefeitura">
+          <label for="estado">Estado *</label>
+          <select id="estado" required aria-required="true">
+            <option value="">Selecione</option>
+            <option value="BOM">BOM</option>
+            <option value="REGULAR">REGULAR</option>
+            <option value="RUIM">RUIM</option>
+            <option value="INSERVÍVEL">INSERVÍVEL</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="descricao">Descrição</label>
+      <textarea id="descricao"></textarea>
+
+      <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
+      <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
+      <input id="foto" class="hidden" type="url" readonly placeholder="Link da foto no Drive">
+
+      <div class="actions">
+        <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
+        <button class="secondary" onclick="backToScanner()">Voltar ao leitor</button>
+        <button class="danger wide" id="deleteBtn" onclick="removeRecord()">Excluir cadastro</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="noticeToast" class="notice-toast hidden" role="status" aria-live="polite"></div>
+  <div id="loadingOverlay" class="overlay hidden" role="alert" aria-live="assertive" aria-busy="true">
+    <div class="overlay-card"><div class="spinner" aria-hidden="true"></div><h2 id="loadingTitle">Carregando</h2><p id="loadingText">Aguarde…</p></div>
+  </div>
+  <div id="dialogOverlay" class="overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+    <div class="overlay-card"><h2 id="dialogTitle">Aviso</h2><p id="dialogText"></p><div id="dialogActions" class="dialog-actions"></div></div>
+  </div>
+  <div id="photoModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle" onclick="if(event.target===this)closePhotoCard()">
+    <div class="photo-modal-card">
+      <div class="photo-modal-head"><h2 id="photoModalTitle">FOTO DO MATERIAL</h2><button class="photo-modal-close" type="button" aria-label="Fechar foto" onclick="closePhotoCard()">×</button></div>
+      <div class="photo-modal-frame">
+        <img id="photoModalImage" class="hidden" alt="Foto ampliada do patrimônio">
+        <div id="photoModalEmpty" class="photo-modal-empty"><span aria-hidden="true">📷</span><small>SEM FOTO CADASTRADA</small></div>
+      </div>
+      <div class="photo-modal-actions">
+        <button class="primary" type="button" onclick="openCameraPicker()">📷 CÂMERA</button>
+        <button class="secondary" type="button" onclick="openGalleryPicker()">📁 GALERIA</button>
+      </div>
+    </div>
+  </div>
+  <div id="locationModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="locationModalTitle" onclick="if(event.target===this)closeLocationModal()">
+    <div class="location-add-card">
+      <h2 id="locationModalTitle">ADICIONAR LOCAL</h2>
+      <p>Digite o novo local. Ele aparecerá nas opções após salvar o cadastro.</p>
+      <label for="newLocationInput">Novo local</label>
+      <input id="newLocationInput" autocomplete="off" placeholder="EX.: SALA DE MATERIAIS">
+      <div class="location-add-actions">
+        <button class="secondary" type="button" onclick="closeLocationModal()">Cancelar</button>
+        <button class="primary" type="button" onclick="addLocationOption()">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+<script src="./supabase-config.js"></script>
+<script>
+  let selectedPhotoDataUrl = '';
+  let photoProcessing = false;
+  let toastTimer = null;
+  let cachedLocations = [];
+
+  const EXTERNAL_SCANNER_URL = 'https://cbpontal.github.io/inventario-cb/supabase-beta/scanner.html';
+  const SUPABASE_CONFIG = window.INVENTARIO_SUPABASE_CONFIG || {};
+  const DRIVE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+  let supabaseRowsCache = null;
+  let supabaseRowsCachedAt = 0;
+
+  function supabaseSettings_() {
+    const url = String(SUPABASE_CONFIG.url || '').replace(/\/$/, '');
+    const key = String(SUPABASE_CONFIG.publishableKey || '');
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url) || !key || /COLE_|SEU_PROJETO/i.test(key)) {
+      throw new Error('Configure a URL e a chave publishable do projeto Supabase em supabase-config.js.');
+    }
+    return { url, key };
+  }
+
+  async function supabaseRequest_(resource, options = {}) {
+    const settings = supabaseSettings_();
+    const headers = { apikey: settings.key, Accept: 'application/json' };
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (options.prefer) headers.Prefer = options.prefer;
+    // Chaves anon antigas sao JWT; chaves publishable novas nao devem ser enviadas como Bearer.
+    if (settings.key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + settings.key;
+    const response = await fetch(settings.url + '/rest/v1/' + resource, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    const text = await response.text();
+    let data = null;
+    if (text) { try { data = JSON.parse(text); } catch (err) { data = text; } }
+    if (!response.ok) {
+      const detail = data && (data.message || data.details || data.hint) || text || response.statusText;
+      throw new Error('Supabase: ' + detail);
+    }
+    return data;
+  }
+
+  async function loadSupabaseRows_(force = false) {
+    if (!force && supabaseRowsCache && Date.now() - supabaseRowsCachedAt < 15000) return supabaseRowsCache;
+    const rows = [];
+    const pageSize = 1000;
+    for (let offset = 0; ; offset += pageSize) {
+      const query = new URLSearchParams({ select: '*', order: 'id.asc', limit: String(pageSize), offset: String(offset) });
+      const page = await supabaseRequest_('patrimonios?' + query.toString());
+      if (!Array.isArray(page)) throw new Error('A resposta do Supabase não contém uma lista de patrimônios.');
+      rows.push(...page);
+      if (page.length < pageSize) break;
+    }
+    supabaseRowsCache = rows;
+    supabaseRowsCachedAt = Date.now();
+    return rows;
+  }
+
+  function isoTodaySaoPaulo_() {
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  }
+
+  function displayDateFromDb_(value) {
+    if (!value) return '';
+    const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? match[3] + '/' + match[2] + '/' + match[1] : String(value);
+  }
+
+  function recordFromSupabase_(row) {
+    return {
+      id: row.id || '',
+      patrimonioGpm: row.patrimonio_gpm || '',
+      patrimonioPmpr: row.patrimonio_pmpr || '',
+      patrimonioPrefeitura: row.patrimonio_prefeitura || '',
+      item: row.item || '',
+      localizacao: row.localizacao || '',
+      marca: row.marca || '',
+      modelo: row.modelo || '',
+      serie: row.serie || '',
+      estado: row.estado || '',
+      ultimaVerificacao: displayDateFromDb_(row.ultima_verificacao),
+      descricao: row.descricao || '',
+      foto: row.foto_url || ''
+    };
+  }
+
+  function referencesFromRows_(rows) {
+    const unique = values => [...new Set(values.map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    return {
+      locations: unique(rows.map(row => row.localizacao)),
+      suggestions: {
+        item: unique(rows.map(row => row.item)),
+        marca: unique(rows.map(row => row.marca)),
+        modelo: unique(rows.map(row => row.modelo))
+      }
+    };
+  }
+
+  function hasRecordData_(row) {
+    return ['patrimonio_gpm','patrimonio_pmpr','patrimonio_prefeitura','item','localizacao','marca','modelo','serie','estado','descricao','foto_url']
+      .some(key => String(row[key] == null ? '' : row[key]).trim() !== '');
+  }
+
+  async function apiGet(action, params = {}) {
+    const rows = await loadSupabaseRows_();
+    const references = referencesFromRows_(rows);
+    if (action === 'locations') return { success: true, result: { locations: references.locations } };
+    if (action === 'suggestions') return { success: true, result: references.suggestions };
+    if (action !== 'bootstrap' && action !== 'lookup') throw new Error('Operação de consulta não reconhecida: ' + action);
+
+    const id = String(params.id || '').trim().toUpperCase();
+    const row = rows.find(record => String(record.id || '').toUpperCase() === id);
+    let recordResult;
+    if (!row) {
+      recordResult = { found: false, id, record: { id, patrimonioGpm: '', patrimonioPmpr: '', patrimonioPrefeitura: '', item: '', localizacao: '', marca: '', modelo: '', serie: '', estado: '', ultimaVerificacao: '', descricao: '', foto: '' } };
+    } else {
+      const verifiedDate = isoTodaySaoPaulo_();
+      const query = new URLSearchParams({ id: 'eq.' + id });
+      await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { ultima_verificacao: verifiedDate, updated_at: new Date().toISOString() } });
+      row.ultima_verificacao = verifiedDate;
+      row.updated_at = new Date().toISOString();
+      recordResult = { found: true, hasData: hasRecordData_(row), id, record: recordFromSupabase_(row) };
+    }
+    return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
+  }
+
+  function driveStatusGet_(jobId) {
+    return new Promise((resolve, reject) => {
+      const callbackName = '__driveStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+      const script = document.createElement('script');
+      const query = new URLSearchParams({ action: 'status', jobId, callback: callbackName });
+      let finished = false;
+      const finish = (error, value) => {
+        if (finished) return;
+        finished = true; clearTimeout(timer); delete window[callbackName]; script.remove();
+        error ? reject(error) : resolve(value);
+      };
+      window[callbackName] = value => finish(null, value);
+      script.onerror = () => finish(new Error('Não foi possível consultar o envio da foto ao Google Drive.'));
+      const timer = setTimeout(() => finish(new Error('O envio da foto ao Drive demorou mais que o esperado.')), 30000);
+      script.src = DRIVE_APPS_SCRIPT_URL + '?' + query.toString();
+      document.body.appendChild(script);
+    });
+  }
+
+  async function uploadPhotoToDrive_(photoDataUrl, id) {
+    if (!window.crypto || !crypto.randomUUID) throw new Error('Este navegador não conseguiu iniciar um envio seguro.');
+    const jobId = crypto.randomUUID().replace(/-/g, '');
+    const body = new URLSearchParams({ action: 'photoUpload', jobId, payload: JSON.stringify({ id, photoDataUrl }) });
+    await fetch(DRIVE_APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body });
+    const deadline = Date.now() + 90000;
+    while (Date.now() < deadline) {
+      const response = await driveStatusGet_(jobId);
+      if (response && response.done) {
+        if (!response.success) throw new Error(response.error || 'Não foi possível salvar a foto no Google Drive.');
+        return response.result;
+      }
+      await new Promise(resolve => setTimeout(resolve, 900));
+    }
+    throw new Error('A foto foi enviada, mas o Drive não confirmou a tempo. Consulte o cadastro antes de repetir.');
+  }
+
+  async function apiPost(action, payload) {
+    if (action === 'delete') {
+      const id = String(payload.id || '').trim().toUpperCase();
+      const query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
+      const deleted = await supabaseRequest_('patrimonios?' + query.toString(), { method: 'DELETE', prefer: 'return=representation' });
+      if (!Array.isArray(deleted) || !deleted.length) throw new Error('Esse ID não está cadastrado no Supabase.');
+      supabaseRowsCache = null;
+      return { success: true, id };
+    }
+    if (action !== 'save') throw new Error('Operação de gravação não reconhecida: ' + action);
+
+    const record = { ...(payload.record || {}) };
+    const id = String(record.id || '').trim().toUpperCase();
+    if (!/^PTL-\d{4,}$/.test(id)) throw new Error('ID inválido. Use o padrão PTL-0001.');
+    const checkQuery = new URLSearchParams({ select: 'id', id: 'eq.' + id, limit: '1' });
+    const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString());
+    const actionResult = existing.length ? 'updated' : 'created';
+    if (payload.photoDataUrl) {
+      const photo = await uploadPhotoToDrive_(payload.photoDataUrl, id);
+      record.foto = photo.url;
+    }
+    const today = isoTodaySaoPaulo_();
+    const row = {
+      id,
+      patrimonio_gpm: record.patrimonioGpm || '',
+      patrimonio_pmpr: record.patrimonioPmpr || '',
+      patrimonio_prefeitura: record.patrimonioPrefeitura || '',
+      item: record.item || '',
+      localizacao: record.localizacao || '',
+      marca: record.marca || '',
+      modelo: record.modelo || '',
+      serie: record.serie || '',
+      estado: record.estado || '',
+      ultima_verificacao: today,
+      descricao: record.descricao || '',
+      foto_url: record.foto || '',
+      updated_at: new Date().toISOString()
+    };
+    const query = new URLSearchParams({ on_conflict: 'id' });
+    await supabaseRequest_('patrimonios?' + query.toString(), {
+      method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    supabaseRowsCache = null;
+    return { success: true, action: actionResult, id, date: displayDateFromDb_(today), foto: row.foto_url };
+  }
+
+  const fieldIds = [
+    'patrimonioGpm', 'patrimonioPmpr', 'patrimonioPrefeitura',
+    'item', 'localizacao', 'marca', 'modelo', 'serie',
+    'estado', 'ultimaVerificacao', 'descricao', 'foto'
+  ];
+
+  function setMessage(text, isError = false) {
+    const box = document.getElementById('noticeToast');
+    box.textContent = text;
+    box.className = 'notice-toast' + (isError ? ' error' : ' success');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.add('hidden'), isError ? 6500 : 4200);
+  }
+
+  function hideMessage() {
+    document.getElementById('noticeToast').classList.add('hidden');
+  }
+
+  function showLoading(text, title = 'Carregando') {
+    document.getElementById('loadingTitle').textContent = title;
+    document.getElementById('loadingText').textContent = text || 'Aguarde…';
+    document.getElementById('loadingOverlay').classList.remove('hidden');
+  }
+
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.add('hidden');
+  }
+
+  function showDialog(message, title = 'Aviso', confirmText = 'OK', cancelText = '') {
+    return new Promise(resolve => {
+      const overlay = document.getElementById('dialogOverlay');
+      const actions = document.getElementById('dialogActions');
+      document.getElementById('dialogTitle').textContent = title;
+      document.getElementById('dialogText').textContent = message;
+      actions.innerHTML = '';
+      const finish = value => { overlay.classList.add('hidden'); resolve(value); };
+      if (cancelText) {
+        const cancel = document.createElement('button');
+        cancel.className = 'secondary'; cancel.textContent = cancelText;
+        cancel.onclick = () => finish(false); actions.appendChild(cancel);
+      }
+      const ok = document.createElement('button');
+      ok.className = 'primary'; ok.textContent = confirmText;
+      ok.onclick = () => finish(true); actions.appendChild(ok);
+      overlay.classList.remove('hidden'); ok.focus();
+    });
+  }
+
+  function startScanner() {
+    // A câmera do leitor QR deve ser aberta fora do Apps Script, em página HTTPS própria.
+    if (!EXTERNAL_SCANNER_URL || EXTERNAL_SCANNER_URL.includes('SEU-USUARIO')) {
+      showDialog('O leitor QR não está configurado. Use “Digitar ID” ou configure o endereço HTTPS do leitor.', 'Leitor QR indisponível');
+      return;
+    }
+
+    showLoading('Abrindo o leitor e iniciando a câmera…', 'Abrindo câmera');
+    window.top.location.href = EXTERNAL_SCANNER_URL;
+  }
+
+  async function stopScanner() {
+    // A câmera roda no leitor externo, então não há stream para parar nesta tela.
+    const reader = document.getElementById('reader');
+    if (reader) reader.innerHTML = '';
+  }
+
+  function showManualEntry() {
+    document.getElementById('manualEntry').classList.remove('hidden');
+    const input = document.getElementById('manualId');
+    if (!input.value) input.value = 'PTL-';
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function hideManualEntry() {
+    document.getElementById('manualEntry').classList.add('hidden');
+    document.getElementById('manualId').value = 'PTL-';
+  }
+
+  function formatManualId(input) {
+    const raw = String(input.value || '').toUpperCase().replace(/\s+/g, '');
+    if (!raw) return;
+    if (/^P(?:T(?:L(?:-)?)?)?$/.test(raw)) {
+      input.value = raw;
+      return;
+    }
+    const suffix = raw.startsWith('PTL') ? raw.slice(3).replace(/^-/, '') : raw;
+    const digits = suffix.replace(/\D/g, '').slice(0, 20);
+    const digitsBeforeCaret = raw.slice(0, input.selectionStart || raw.length).replace(/\D/g, '').length;
+    input.value = digits ? 'PTL-' + digits : '';
+    const caret = Math.min(input.value.length, 4 + digitsBeforeCaret);
+    input.setSelectionRange(caret, caret);
+  }
+
+  function lookupManual() {
+    lookup(document.getElementById('manualId').value);
+  }
+
+  function lookup(id) {
+    const rawId = String(id || '').trim().toUpperCase();
+    const idMatch = rawId.match(/^(?:PTL-?)?(\d{4,})$/);
+    if (!idMatch) {
+      showDialog('Digite um ID válido, por exemplo PTL-0001.', 'ID inválido');
+      return;
+    }
+    id = 'PTL-' + idMatch[1];
+
+    document.getElementById('scannerPanel').classList.add('hidden');
+    document.getElementById('formPanel').classList.add('hidden');
+    document.getElementById('id').value = id;
+    hideMessage();
+    showLoading('Buscando os dados do patrimônio ' + id + '…');
+
+    apiGet('bootstrap', { id })
+      .then(response => {
+        if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
+        const data = response.result || {};
+        cachedLocations = normalizeLocations(data.locations || []);
+        populateSuggestions(data.suggestions || {});
+        hideLoading();
+        showRecord(data.record || {});
+        document.getElementById('formPanel').classList.remove('hidden');
+        document.querySelector('header').classList.add('hidden');
+      })
+      .catch(err => {
+        hideLoading();
+        showDialog(err.message || String(err), 'Não foi possível carregar o cadastro')
+          .then(() => backToScanner());
+      });
+  }
+
+  function showRecord(result) {
+    selectedPhotoDataUrl = '';
+    document.getElementById('fotoArquivo').value = '';
+    document.getElementById('fotoCameraArquivo').value = '';
+    const r = result.record || {};
+    document.getElementById('id').value = r.id || '';
+    fieldIds.forEach(key => {
+      const el = document.getElementById(key);
+      if (el) {
+        const value = r[key] == null ? '' : String(r[key]);
+        el.value = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
+      }
+    });
+    populateLocationOptions(cachedLocations, r.localizacao || '');
+    renderMaterialPhoto(document.getElementById('foto').value);
+
+    document.getElementById('deleteBtn').classList.toggle('hidden', !result.found || !result.hasData);
+  }
+
+  function getDriveThumbnailUrl(value) {
+    const url = String(value || '').trim();
+    if (!url || url.startsWith('data:image/')) return url;
+    const match = url.match(/(?:[?&]id=|\/d\/)([A-Za-z0-9_-]{20,})/);
+    return match
+      ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(match[1]) + '&sz=w1200'
+      : url;
+  }
+
+  function renderMaterialPhoto(value) {
+    const image = document.getElementById('fotoPreview');
+    const frame = document.getElementById('photoImageFrame');
+    const empty = document.getElementById('photoEmptyState');
+    const photoUrl = getDriveThumbnailUrl(value);
+
+    if (!photoUrl) {
+      image.removeAttribute('src');
+      frame.classList.add('hidden');
+      empty.classList.remove('hidden');
+      return;
+    }
+
+    image.onerror = () => {
+      image.onerror = null;
+      frame.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    image.src = photoUrl;
+    frame.classList.remove('hidden');
+    empty.classList.add('hidden');
+  }
+
+  function openPhotoCard() {
+    const modal = document.getElementById('photoModal');
+    const image = document.getElementById('photoModalImage');
+    const empty = document.getElementById('photoModalEmpty');
+    const photoUrl = getDriveThumbnailUrl(selectedPhotoDataUrl || document.getElementById('foto').value);
+    image.onerror = () => {
+      image.onerror = null;
+      image.classList.add('hidden');
+      empty.classList.remove('hidden');
+    };
+    if (photoUrl) {
+      image.src = photoUrl;
+      image.classList.remove('hidden');
+      empty.classList.add('hidden');
+    } else {
+      image.removeAttribute('src');
+      image.classList.add('hidden');
+      empty.classList.remove('hidden');
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function closePhotoCard() {
+    document.getElementById('photoModal').classList.add('hidden');
+  }
+
+  function populateSuggestions(data) {
+    const maps = {
+      item: 'itemSuggestions',
+      marca: 'brandSuggestions',
+      modelo: 'modelSuggestions'
+    };
+    Object.entries(maps).forEach(([key, listId]) => {
+      const list = document.getElementById(listId);
+      const values = Array.isArray(data[key]) ? data[key] : [];
+      const unique = Array.from(new Set(values
+        .map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR'))
+        .filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      list.replaceChildren(...unique.map(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        return option;
+      }));
+    });
+  }
+
+  function normalizeLocation(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR');
+  }
+
+  function normalizeLocations(values) {
+    const unique = new Map();
+    (Array.isArray(values) ? values : []).forEach(value => {
+      const location = normalizeLocation(value);
+      if (location && !unique.has(location)) unique.set(location, location);
+    });
+    return Array.from(unique.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+
+  function populateLocationOptions(locations, selectedValue = '') {
+    const select = document.getElementById('localizacaoSelect');
+    const selected = normalizeLocation(selectedValue);
+    const unique = normalizeLocations(locations);
+    if (selected && !unique.includes(selected)) unique.push(selected);
+    cachedLocations = normalizeLocations(unique);
+    select.innerHTML = '';
+    select.add(new Option('SELECIONE UMA LOCALIZAÇÃO', ''));
+    cachedLocations.forEach(location => select.add(new Option(location, location)));
+    select.add(new Option('＋ ADICIONAR OUTRO LOCAL', '__ADD_LOCATION__'));
+    select.value = selected;
+    document.getElementById('localizacao').value = selected;
+  }
+
+  function handleLocationChange() {
+    const select = document.getElementById('localizacaoSelect');
+    if (select.value === '__ADD_LOCATION__') {
+      select.value = document.getElementById('localizacao').value;
+      openLocationModal();
+      return;
+    }
+    document.getElementById('localizacao').value = select.value;
+  }
+
+  function openLocationModal() {
+    const input = document.getElementById('newLocationInput');
+    input.value = '';
+    document.getElementById('locationModal').classList.remove('hidden');
+    setTimeout(() => input.focus(), 0);
+  }
+
+  function closeLocationModal() {
+    document.getElementById('locationModal').classList.add('hidden');
+  }
+
+  function addLocationOption() {
+    const input = document.getElementById('newLocationInput');
+    const location = normalizeLocation(input.value);
+    if (!location) {
+      showDialog('Digite o nome do local antes de adicionar.', 'Local não informado');
+      input.focus();
+      return;
+    }
+    if (!cachedLocations.includes(location)) cachedLocations.push(location);
+    populateLocationOptions(cachedLocations, location);
+    closeLocationModal();
+    setMessage('Local selecionado. Ele será registrado na planilha ao salvar o cadastro.');
+  }
+
+  function collectData() {
+    const data = { id: document.getElementById('id').value };
+    fieldIds.forEach(key => {
+      if (key !== 'ultimaVerificacao') {
+        const value = document.getElementById(key).value;
+        data[key] = key === 'foto' ? value : value.toLocaleUpperCase('pt-BR');
+      }
+    });
+    return data;
+  }
+
+  function openCameraPicker() {
+    closePhotoCard();
+    document.getElementById('fotoCameraArquivo').click();
+  }
+
+  function openGalleryPicker() {
+    closePhotoCard();
+    document.getElementById('fotoArquivo').click();
+  }
+
+  function save() {
+    const btn = document.getElementById('saveBtn');
+    if (photoProcessing) { setMessage('Aguarde a foto terminar de preparar antes de salvar.', true); return; }
+    const requiredFields = [
+      ['item', 'ITEM'],
+      ['localizacao', 'LOCALIZAÇÃO'],
+      ['estado', 'ESTADO']
+    ];
+    const missingField = requiredFields.find(([id]) => !String(document.getElementById(id).value || '').trim());
+    if (missingField) {
+      showDialog('Preencha o campo obrigatório ' + missingField[1] + '.', 'Campo obrigatório')
+        .then(() => document.getElementById(missingField[0] === 'localizacao' ? 'localizacaoSelect' : missingField[0]).focus());
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+    showLoading(selectedPhotoDataUrl ? 'Enviando foto e salvando o cadastro…' : 'Salvando o cadastro…', 'Salvando');
+    const payload = { record: collectData(), photoDataUrl: selectedPhotoDataUrl };
+    apiPost('save', payload)
+      .then(result => {
+        if (selectedPhotoDataUrl && result.foto) document.getElementById('foto').value = result.foto;
+        selectedPhotoDataUrl = '';
+        hideLoading();
+        btn.disabled = false;
+        btn.textContent = 'Salvar e ler próximo QR';
+        showDialog(result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!', 'Concluído')
+          .then(() => backToScanner());
+      })
+      .catch(err => {
+        hideLoading();
+        btn.disabled = false;
+        btn.textContent = 'Salvar e ler próximo QR';
+        setMessage(err.message || String(err), true);
+      });
+  }
+
+  function removeRecord() {
+    const id = document.getElementById('id').value;
+    showDialog('Confirma excluir definitivamente o patrimônio ' + id + '?', 'Confirmar exclusão', 'Excluir', 'Cancelar')
+      .then(confirmed => {
+        if (!confirmed) return;
+        const btn = document.getElementById('deleteBtn');
+        btn.disabled = true;
+        showLoading('Excluindo o cadastro…', 'Excluindo');
+        apiPost('delete', { id })
+          .then(() => {
+            hideLoading(); btn.disabled = false;
+            showDialog('Cadastro excluído.', 'Concluído').then(() => backToScanner());
+          })
+          .catch(err => {
+            hideLoading(); btn.disabled = false;
+            showDialog(err.message || String(err), 'Não foi possível excluir');
+          });
+      });
+  }
+
+  async function backToScanner() {
+    await stopScanner();
+    if (EXTERNAL_SCANNER_URL && !EXTERNAL_SCANNER_URL.includes('SEU-USUARIO')) {
+      window.top.location.href = EXTERNAL_SCANNER_URL;
+      return;
+    }
+    document.getElementById('formPanel').classList.add('hidden');
+    document.getElementById('scannerPanel').classList.remove('hidden');
+    document.getElementById('manualEntry').classList.add('hidden');
+    document.getElementById('manualId').value = '';
+    document.getElementById('reader').innerHTML =
+      '<div class="status">Leitor QR externo ainda não conectado. Use “Digitar ID” ou configure EXTERNAL_SCANNER_URL após publicar scanner.html.</div>';
+  }
+
+  // Prepara a foto e recebe o ID enviado pelo leitor externo (?ptl=PTL-0001).
+  window.addEventListener('load', () => {
+    document.addEventListener('input', event => {
+      const field = event.target;
+      if (!field || (field.tagName !== 'INPUT' && field.tagName !== 'TEXTAREA') || field.readOnly || field.type === 'file') return;
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      const upperValue = field.value.toLocaleUpperCase('pt-BR');
+      if (field.value !== upperValue) {
+        field.value = upperValue;
+        if (start !== null && end !== null) field.setSelectionRange(start, end);
+      }
+    });
+
+    const handlePhotoSelection = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) {
+        selectedPhotoDataUrl = '';
+        photoProcessing = false;
+        const saveButton = document.getElementById('saveBtn');
+        saveButton.disabled = false;
+        saveButton.textContent = 'Salvar e ler próximo QR';
+        renderMaterialPhoto(document.getElementById('foto').value);
+        return;
+      }
+      if (!file.type || !file.type.startsWith('image/')) {
+        showDialog('Selecione um arquivo de imagem.', 'Arquivo inválido');
+        event.target.value = '';
+        return;
+      }
+      photoProcessing = true;
+      showLoading('Preparando a foto para envio…', 'Preparando foto');
+      const saveButton = document.getElementById('saveBtn');
+      saveButton.disabled = true;
+      saveButton.textContent = 'Preparando foto...';
+      const fileReader = new FileReader();
+      fileReader.onload = async e => {
+        try {
+          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1280, 0.78);
+          document.getElementById('foto').value = '';
+          renderMaterialPhoto(selectedPhotoDataUrl);
+          photoProcessing = false;
+          hideLoading();
+          saveButton.disabled = false;
+          saveButton.textContent = 'Salvar e ler próximo QR';
+          setMessage('Foto pronta. Ao salvar, ela será enviada ao Drive e vinculada ao cadastro.');
+        } catch (error) {
+          photoProcessing = false;
+          hideLoading();
+          renderMaterialPhoto(document.getElementById('foto').value);
+          saveButton.disabled = false;
+          saveButton.textContent = 'Salvar e ler próximo QR';
+          setMessage('Não foi possível preparar a imagem: ' + error, true);
+        }
+      };
+      fileReader.onerror = () => {
+        photoProcessing = false;
+        hideLoading();
+        renderMaterialPhoto(document.getElementById('foto').value);
+        saveButton.disabled = false;
+        saveButton.textContent = 'Salvar e ler próximo QR';
+        setMessage('Não foi possível ler a foto. Selecione ou tire a foto novamente.', true);
+      };
+      fileReader.readAsDataURL(file);
+    };
+    document.getElementById('fotoArquivo').addEventListener('change', handlePhotoSelection);
+    document.getElementById('fotoCameraArquivo').addEventListener('change', handlePhotoSelection);
+
+    const params = new URLSearchParams(window.location.search);
+    const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
+    if (scannedId) lookup(scannedId);
+    else {
+      document.getElementById('reader').innerHTML = '';
+      if (params.get('manual') === '1') showManualEntry();
+    }
+  });
+
+  function resizePhotoDataUrl(dataUrl, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      image.onerror = () => reject('Imagem inválida.');
+      image.src = dataUrl;
+    });
+  }
+</script>
+  <script src="./pwa-register.js" data-pwa-register defer></script>
+</body>
+</html>
+
+
+
+
+

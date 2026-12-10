@@ -99,6 +99,15 @@
     .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
     .notice-toast.error { border-color: #b91c1c; background: #7f1d1d; color: #fee2e2; }
     .notice-toast.success { border-color: #166534; background: #14532d; color: #dcfce7; }
+    .photo-upload-bar { position: fixed; z-index: 35; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: min(620px, calc(100% - 24px)); margin: 0 auto; padding: 11px 13px; border: 1px solid #3b82f6; border-radius: 12px; background: #172554; color: #eff6ff; box-shadow: 0 10px 30px #0008; }
+    .photo-upload-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; }
+    .photo-upload-line button { min-height: 30px; padding: 5px 10px; font-size: 12px; }
+    .photo-upload-track { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 99px; background: #334155; }
+    .photo-upload-fill { width: 35%; height: 100%; border-radius: inherit; background: #38bdf8; animation: upload-slide 1.2s ease-in-out infinite alternate; }
+    .photo-upload-bar.complete .photo-upload-fill { width: 100%; animation: none; background: #4ade80; }
+    .photo-upload-bar.error { border-color: #b91c1c; background: #450a0a; }
+    .photo-upload-bar.error .photo-upload-fill { width: 100%; animation: none; background: #f87171; }
+    @keyframes upload-slide { from { transform: translateX(-25%); } to { transform: translateX(190%); } }
     .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.62); }
     .overlay-card { width: min(420px, 100%); padding: 22px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; text-align: center; }
     .overlay-card h2 { margin: 0 0 10px; }
@@ -216,6 +225,10 @@
   </main>
 
   <div id="noticeToast" class="notice-toast hidden" role="status" aria-live="polite"></div>
+  <div id="photoUploadBar" class="photo-upload-bar hidden" role="status" aria-live="polite">
+    <div class="photo-upload-line"><span id="photoUploadText">ENVIANDO FOTO...</span><button id="retryPhotoUploadBtn" class="secondary hidden" type="button" onclick="retryPhotoUploads()">Tentar novamente</button></div>
+    <div class="photo-upload-track"><div id="photoUploadFill" class="photo-upload-fill"></div></div>
+  </div>
   <div id="loadingOverlay" class="overlay hidden" role="alert" aria-live="assertive" aria-busy="true">
     <div class="overlay-card"><div class="spinner" aria-hidden="true"></div><h2 id="loadingTitle">Carregando</h2><p id="loadingText">Aguarde…</p></div>
   </div>
@@ -260,6 +273,10 @@
   const DRIVE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
   let supabaseRowsCache = null;
   let supabaseRowsCachedAt = 0;
+  let photoQueueRunning = false;
+  let photoQueueDbPromise = null;
+  let replacedPhotoUrl = '';
+  let photoUploadHideTimer = null;
 
   function supabaseSettings_() {
     const url = String(SUPABASE_CONFIG.url || '').replace(/\/$/, '');
@@ -365,9 +382,9 @@
     });
   }
 
-  async function uploadPhotoToDrive_(photoDataUrl, id) {
+  async function uploadPhotoToDrive_(photoDataUrl, id, stableJobId) {
     if (!window.crypto || !crypto.randomUUID) throw new Error('Este navegador não conseguiu iniciar um envio seguro.');
-    const jobId = crypto.randomUUID().replace(/-/g, ''), body = new URLSearchParams({ action: 'photoUpload', jobId, payload: JSON.stringify({ id, photoDataUrl }) });
+    const jobId = stableJobId || crypto.randomUUID().replace(/-/g, ''), body = new URLSearchParams({ action: 'photoUpload', jobId, payload: JSON.stringify({ id, photoDataUrl, syncSheet: false }) });
     await fetch(DRIVE_APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body });
     const deadline = Date.now() + 90000;
     while (Date.now() < deadline) {
@@ -381,6 +398,99 @@
     throw new Error('A foto foi enviada, mas o Drive não confirmou a tempo. Consulte o cadastro antes de repetir.');
   }
 
+  function openPhotoQueueDb_() {
+    if (photoQueueDbPromise) return photoQueueDbPromise;
+    photoQueueDbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) { reject(new Error('Este navegador não permite guardar a fila de fotos.')); return; }
+      const request = indexedDB.open('inventario-cb-supabase-photo-queue', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('uploads')) request.result.createObjectStore('uploads', { keyPath: 'jobId' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Não foi possível abrir a fila de fotos.'));
+    });
+    return photoQueueDbPromise;
+  }
+
+  async function storePhotoTask_(task) {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('uploads', 'readwrite'); tx.objectStore('uploads').put(task);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a foto para envio.'));
+    });
+  }
+
+  async function listPhotoTasks_() {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
+      request.onsuccess = () => resolve((request.result || []).sort((a, b) => a.createdAt - b.createdAt));
+      request.onerror = () => reject(request.error || new Error('Não foi possível ler a fila de fotos.'));
+    });
+  }
+
+  async function removePhotoTask_(jobId) {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('uploads', 'readwrite'); tx.objectStore('uploads').delete(jobId);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
+    });
+  }
+
+  async function savePhotoUrlToSupabase_(id, url) {
+    const query = new URLSearchParams({ id: 'eq.' + id });
+    await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { foto_url: url, updated_at: new Date().toISOString() } });
+    supabaseRowsCache = null;
+    if (document.getElementById('id').value === id) {
+      document.getElementById('foto').value = url;
+      renderMaterialPhoto(url);
+    }
+  }
+
+  function showPhotoUploadBar_(message, state = 'uploading') {
+    const bar = document.getElementById('photoUploadBar');
+    bar.classList.remove('hidden', 'complete', 'error');
+    if (state === 'complete') bar.classList.add('complete');
+    if (state === 'error') bar.classList.add('error');
+    document.getElementById('photoUploadText').textContent = message;
+    document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
+  }
+
+  async function processPhotoQueue_(retryFailed = false) {
+    if (photoQueueRunning) return;
+    photoQueueRunning = true; clearTimeout(photoUploadHideTimer);
+    try {
+      let tasks = await listPhotoTasks_();
+      if (retryFailed) {
+        for (const task of tasks.filter(item => item.state === 'failed')) { task.state = 'queued'; task.error = ''; await storePhotoTask_(task); }
+        tasks = await listPhotoTasks_();
+      }
+      let lastCompleted = false;
+      while (tasks.length) {
+        const task = tasks[0];
+        if (task.state === 'failed') { showPhotoUploadBar_('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error'); break; }
+        showPhotoUploadBar_('ENVIANDO FOTO DE ' + task.id + '. VOCÊ PODE CONTINUAR CADASTRANDO.');
+        try {
+          const photo = await uploadPhotoToDrive_(task.dataUrl, task.id, task.jobId);
+          await savePhotoUrlToSupabase_(task.id, photo.url);
+          await removePhotoTask_(task.jobId);
+          tasks = await listPhotoTasks_();
+          if (!tasks.length) { showPhotoUploadBar_('FOTO DE ' + task.id + ' ENVIADA E VINCULADA.', 'complete'); lastCompleted = true; photoUploadHideTimer = setTimeout(() => document.getElementById('photoUploadBar').classList.add('hidden'), 2800); }
+        } catch (error) {
+          task.state = 'failed'; task.error = error && error.message ? error.message : String(error); await storePhotoTask_(task);
+          showPhotoUploadBar_('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error');
+          setMessage('O cadastro foi salvo no Supabase, mas a foto segue pendente. ' + task.error, true); break;
+        }
+      }
+      if (!tasks.length && !lastCompleted) document.getElementById('photoUploadBar').classList.add('hidden');
+    } catch (error) {
+      showPhotoUploadBar_('NÃO FOI POSSÍVEL ABRIR A FILA LOCAL DE FOTOS.', 'error');
+      setMessage(error && error.message ? error.message : String(error), true);
+    } finally { photoQueueRunning = false; }
+  }
+
+  function retryPhotoUploads() { processPhotoQueue_(true); }
+
   async function apiPost(action, payload) {
     if (action === 'delete') {
       const id = String(payload.id || '').trim().toUpperCase(), query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
@@ -393,7 +503,6 @@
     if (!/^PTL-\d{4,}$/.test(id)) throw new Error('ID inválido. Use o padrão PTL-0001.');
     const checkQuery = new URLSearchParams({ select: 'id', id: 'eq.' + id, limit: '1' });
     const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString()), actionResult = existing.length ? 'updated' : 'created';
-    if (payload.photoDataUrl) { const photo = await uploadPhotoToDrive_(payload.photoDataUrl, id); record.foto = photo.url; }
     const today = isoTodaySaoPaulo_();
     const row = { id, patrimonio_gpm: record.patrimonioGpm || '', patrimonio_pmpr: record.patrimonioPmpr || '',
       patrimonio_prefeitura: record.patrimonioPrefeitura || '', item: record.item || '', localizacao: record.localizacao || '',
@@ -537,6 +646,7 @@
 
   function showRecord(result) {
     selectedPhotoDataUrl = '';
+    replacedPhotoUrl = '';
     document.getElementById('fotoArquivo').value = '';
     document.getElementById('fotoCameraArquivo').value = '';
     const r = result.record || {};
@@ -732,16 +842,30 @@
     }
     btn.disabled = true;
     btn.textContent = 'Salvando...';
-    showLoading(selectedPhotoDataUrl ? 'Enviando foto e salvando o cadastro…' : 'Salvando o cadastro…', 'Salvando');
-    const payload = { record: collectData(), photoDataUrl: selectedPhotoDataUrl };
+    showLoading('Salvando os dados no Supabase…', 'Salvando');
+    const photoForQueue = selectedPhotoDataUrl;
+    const payload = { record: collectData(), photoDataUrl: '' };
     apiPost('save', payload)
-      .then(result => {
-        if (selectedPhotoDataUrl && result.foto) document.getElementById('foto').value = result.foto;
-        selectedPhotoDataUrl = '';
+      .then(async result => {
+        if (photoForQueue) {
+          const task = { jobId: crypto.randomUUID().replace(/-/g, ''), id: document.getElementById('id').value,
+            dataUrl: photoForQueue, state: 'queued', createdAt: Date.now() };
+          try { await storePhotoTask_(task); }
+          catch (queueError) {
+            hideLoading(); btn.disabled = false; btn.textContent = 'Salvar e ler próximo QR';
+            showDialog('Os dados foram salvos, mas o navegador não conseguiu guardar a foto para envio em segundo plano. A foto continua neste formulário; tente novamente antes de sair.', 'Foto não entrou na fila');
+            return;
+          }
+          selectedPhotoDataUrl = '';
+          processPhotoQueue_();
+        }
         hideLoading();
         btn.disabled = false;
         btn.textContent = 'Salvar e ler próximo QR';
-        showDialog(result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!', 'Concluído')
+        const message = photoForQueue
+          ? (result.action === 'created' ? 'Dados cadastrados no Supabase. A foto ainda está subindo para o Drive. Você pode continuar cadastrando; acompanhe a barra no rodapé.' : 'Dados atualizados no Supabase. A foto ainda está subindo para o Drive. Você pode continuar cadastrando; acompanhe a barra no rodapé.')
+          : (result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!');
+        showDialog(message, 'Concluído')
           .then(() => backToScanner());
       })
       .catch(err => {
@@ -816,6 +940,7 @@
         event.target.value = '';
         return;
       }
+      if (!selectedPhotoDataUrl) replacedPhotoUrl = document.getElementById('foto').value || '';
       photoProcessing = true;
       showLoading('Preparando a foto para envio…', 'Preparando foto');
       const saveButton = document.getElementById('saveBtn');
@@ -824,8 +949,8 @@
       const fileReader = new FileReader();
       fileReader.onload = async e => {
         try {
-          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1280, 0.78);
-          document.getElementById('foto').value = '';
+          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1024, 0.72);
+          document.getElementById('foto').value = replacedPhotoUrl;
           renderMaterialPhoto(selectedPhotoDataUrl);
           photoProcessing = false;
           hideLoading();
@@ -855,6 +980,7 @@
     document.getElementById('fotoCameraArquivo').addEventListener('change', handlePhotoSelection);
 
     const params = new URLSearchParams(window.location.search);
+    processPhotoQueue_();
     const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
     if (scannedId) lookup(scannedId);
     else {

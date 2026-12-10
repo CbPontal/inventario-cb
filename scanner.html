@@ -3,14 +3,6 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f172a">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Inventário CB Pontal">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>Leitor QR - Inventário CB Pontal</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
@@ -30,6 +22,15 @@
     .spinner { width: 38px; height: 38px; margin: 0 auto 14px; border: 4px solid #475569; border-top-color: #38bdf8; border-radius: 50%; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .hidden { display: none !important; }
+    .photo-upload-bar { position: fixed; z-index: 8; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: min(620px, calc(100% - 24px)); margin: 0 auto; padding: 11px 13px; border: 1px solid #3b82f6; border-radius: 12px; background: #172554; color: #eff6ff; box-shadow: 0 10px 30px #0008; text-align: left; }
+    .photo-upload-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; }
+    .photo-upload-line button { width: auto; min-height: 30px; padding: 5px 10px; background: #e8eef2; color: #1e293b; font-size: 12px; }
+    .photo-upload-track { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 99px; background: #334155; }
+    .photo-upload-fill { width: 35%; height: 100%; border-radius: inherit; background: #38bdf8; animation: upload-slide 1.2s ease-in-out infinite alternate; }
+    .photo-upload-bar.complete .photo-upload-fill { width: 100%; animation: none; background: #4ade80; }
+    .photo-upload-bar.error { border-color: #b91c1c; background: #450a0a; }
+    .photo-upload-bar.error .photo-upload-fill { width: 100%; animation: none; background: #f87171; }
+    @keyframes upload-slide { from { transform: translateX(-25%); } to { transform: translateX(190%); } }
   </style>
 </head>
 <body>
@@ -45,6 +46,10 @@
   <div id="loadingOverlay" class="loading" role="alert" aria-live="assertive" aria-busy="true">
     <div class="loading-card"><div class="spinner" aria-hidden="true"></div><strong>Iniciando câmera</strong><p>Aguarde enquanto preparamos a leitura do QR Code.</p></div>
   </div>
+  <div id="photoUploadBar" class="photo-upload-bar hidden" role="status" aria-live="polite">
+    <div class="photo-upload-line"><span id="photoUploadText">ENVIANDO FOTO...</span><button id="retryPhotoUploadBtn" class="hidden" type="button" onclick="retryPhotoUploads()">Tentar novamente</button></div>
+    <div class="photo-upload-track"><div id="photoUploadFill" class="photo-upload-fill"></div></div>
+  </div>
   <script>
     const APP_URL = 'https://cbpontal.github.io/inventario-cb/';
     let qrReader = null;
@@ -52,6 +57,130 @@
     let preferredRearCameraId = '';
 
     const scannerConfig = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+    let photoQueueRunning = false;
+    let photoQueueDbPromise = null;
+
+    function openPhotoQueueDb() {
+      if (photoQueueDbPromise) return photoQueueDbPromise;
+      photoQueueDbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) { reject(new Error('Este navegador não permite continuar a fila de fotos.')); return; }
+        const request = indexedDB.open('inventario-cb-photo-queue', 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('uploads')) db.createObjectStore('uploads', { keyPath: 'jobId' });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Não foi possível abrir a fila local de fotos.'));
+      });
+      return photoQueueDbPromise;
+    }
+
+    async function listPhotoTasks() {
+      const db = await openPhotoQueueDb();
+      return new Promise((resolve, reject) => {
+        const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
+        request.onsuccess = () => resolve((request.result || []).sort((a, b) => a.createdAt - b.createdAt));
+        request.onerror = () => reject(request.error || new Error('Não foi possível ler a fila de fotos.'));
+      });
+    }
+
+    async function storePhotoTask(task) {
+      const db = await openPhotoQueueDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('uploads', 'readwrite');
+        tx.objectStore('uploads').put(task);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
+      });
+    }
+
+    async function removePhotoTask(jobId) {
+      const db = await openPhotoQueueDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('uploads', 'readwrite');
+        tx.objectStore('uploads').delete(jobId);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
+      });
+    }
+
+    function setPhotoQueueBar(message, state) {
+      const bar = document.getElementById('photoUploadBar');
+      bar.classList.remove('hidden', 'complete', 'error');
+      if (state) bar.classList.add(state);
+      document.getElementById('photoUploadText').textContent = message;
+      document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
+    }
+
+    async function photoQueuePost(task) {
+      const url = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+      const body = new URLSearchParams({ action: 'photoUpload', jobId: task.jobId, payload: JSON.stringify({ id: task.id, photoDataUrl: task.dataUrl }) });
+      await fetch(url, { method: 'POST', mode: 'no-cors', body });
+      const deadline = Date.now() + 90000;
+      while (Date.now() < deadline) {
+        const callback = '__photoQueueStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+        const script = document.createElement('script');
+        const status = await new Promise((resolve, reject) => {
+          let finished = false;
+          const finish = (error, value) => {
+            if (finished) return;
+            finished = true; clearTimeout(timer); delete window[callback]; script.remove();
+            error ? reject(error) : resolve(value);
+          };
+          window[callback] = value => finish(null, value);
+          script.onerror = () => finish(new Error('Não foi possível consultar o envio da foto.'));
+          const timer = setTimeout(() => finish(new Error('A consulta do envio da foto demorou.')), 30000);
+          script.src = url + '?action=status&jobId=' + encodeURIComponent(task.jobId) + '&callback=' + callback;
+          document.body.appendChild(script);
+        });
+        if (status && status.done) {
+          if (!status.success) throw new Error(status.error || 'Falha ao enviar a foto.');
+          return status.result;
+        }
+        await new Promise(resolve => setTimeout(resolve, 900));
+      }
+      throw new Error('A foto continua pendente. O envio será retomado quando o leitor abrir novamente.');
+    }
+
+    async function processPhotoQueue(retryFailed) {
+      if (photoQueueRunning) return;
+      photoQueueRunning = true;
+      try {
+        let tasks = await listPhotoTasks();
+        if (retryFailed) {
+          for (const task of tasks.filter(item => item.state === 'failed')) {
+            task.state = 'queued'; task.error = ''; await storePhotoTask(task);
+          }
+          tasks = await listPhotoTasks();
+        }
+        let completedLast = false;
+        while (tasks.length) {
+          const task = tasks[0];
+          if (task.state === 'failed') {
+            setPhotoQueueBar('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error');
+            break;
+          }
+          setPhotoQueueBar('ENVIANDO FOTO DE ' + task.id + '. VOCÊ PODE CONTINUAR CADASTRANDO.');
+          try {
+            await photoQueuePost(task);
+            await removePhotoTask(task.jobId);
+            tasks = await listPhotoTasks();
+            if (!tasks.length) { setPhotoQueueBar('FOTO DE ' + task.id + ' ENVIADA AO DRIVE.', 'complete'); completedLast = true; setTimeout(() => document.getElementById('photoUploadBar').classList.add('hidden'), 2800); }
+          } catch (error) {
+            task.state = 'failed'; task.error = error && error.message ? error.message : String(error);
+            await storePhotoTask(task);
+            setPhotoQueueBar('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error');
+            break;
+          }
+        }
+        if (!tasks.length && !completedLast) document.getElementById('photoUploadBar').classList.add('hidden');
+      } catch (error) {
+        setPhotoQueueBar('NÃO FOI POSSÍVEL ACESSAR A FILA LOCAL DE FOTOS.', 'error');
+      } finally { photoQueueRunning = false; }
+    }
+
+    function retryPhotoUploads() { processPhotoQueue(true); }
 
     async function startScanner(cameraId, fallbackAttempt) {
       const status = document.getElementById('status');
@@ -154,7 +283,7 @@
     }
 
     window.addEventListener('load', startScanner);
+    window.addEventListener('load', () => processPhotoQueue(false));
   </script>
-  <script src="./pwa-register.js" data-pwa-register defer></script>
 </body>
 </html>

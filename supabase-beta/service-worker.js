@@ -1,6 +1,6 @@
 /* Inventário CB Pontal — cache somente do shell estático. */
 const CACHE_PREFIX = 'inventario-cb-supabase-beta-shell-';
-const CACHE_VERSION = '2026-12-09-01';
+const CACHE_VERSION = '2026-12-09-02';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const APP_BASE = new URL('./', self.registration.scope);
 

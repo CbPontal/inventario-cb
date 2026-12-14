@@ -138,7 +138,9 @@
       try { result = await response.json(); } catch (_) {}
       if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
       return result;
-    }    async function photoQueueSaveUrl_(task, url) {
+    }
+
+    async function photoQueueSaveUrl_(task, url) {
       const config = window.INVENTARIO_SUPABASE_CONFIG || {}, base = String(config.url || '').replace(/\/$/, ''), key = String(config.publishableKey || '');
       if (!base || !key) throw new Error('A configuração do Supabase não está disponível no leitor.');
       const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
@@ -286,4 +288,5 @@
   <script src="./pwa-register.js" data-pwa-register defer></script>
 </body>
 </html>
+
 

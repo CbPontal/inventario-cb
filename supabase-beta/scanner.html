@@ -46,7 +46,6 @@
     <h1>Inventário CB Pontal</h1>
     <p>Aponte a câmera para a etiqueta QR (PTL-XXXX).</p>
     <div id="reader"></div>
-    <select id="cameraSelect" class="hidden" aria-label="Selecionar câmera"></select>
     <button id="retryButton" class="hidden" type="button" onclick="retryScanner()">Tentar novamente</button>
     <p id="status" role="status" aria-live="polite"></p>
     <button id="cancelButton" class="cancel" type="button" onclick="cancelScanner()">Cancelar</button>
@@ -63,7 +62,6 @@
     const APP_URL = 'https://cbpontal.github.io/inventario-cb/supabase-beta/';
     let qrReader = null;
     let redirecting = false;
-    let preferredRearCameraId = '';
     let photoQueueRunning = false;
     let photoQueueDbPromise = null;
     const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
@@ -114,25 +112,34 @@
       document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
     }
 
-    async function makeR2PhotoForm_(id, dataUrl, jobId) {
-    const normalizedId = String(id || '').trim().toUpperCase();
-    if (!/^PTL-\d{4,}$/.test(normalizedId)) throw new Error('ID do patrimônio inválido para envio da foto.');
-    if (!/^[a-f0-9]{32}$/i.test(String(jobId || ''))) throw new Error('Identificador do envio inválido.');
-    if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(String(dataUrl || ''))) throw new Error('A foto não está em um formato aceito.');
-    const photoResponse = await fetch(dataUrl);
-    const photoBlob = await photoResponse.blob();
-    if (!photoBlob.size || photoBlob.size > 8 * 1024 * 1024) throw new Error('A foto deve ter até 8 MB.');
-    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[photoBlob.type];
-    if (!extension) throw new Error('Formato aceito: JPG, PNG ou WebP.');
-    const form = new FormData();
-    form.append('id', normalizedId);
-    form.append('jobId', String(jobId));
-    form.append('file', photoBlob, normalizedId + '.' + extension);
-    return form;
-  }    async function photoQueueUpload_(task) {
+    async function makeR2PhotoForm_(id, photoBlob, jobId) {
+      const normalizedId = String(id || '').trim().toUpperCase();
+      if (!/^PTL-\d{4,}$/.test(normalizedId)) throw new Error('ID do patrimônio inválido para envio da foto.');
+      if (!/^[a-f0-9]{32}$/i.test(String(jobId || ''))) throw new Error('Identificador do envio inválido.');
+      if (!(photoBlob instanceof Blob) || !/^image\/(?:jpeg|png|webp)$/i.test(photoBlob.type)) throw new Error('A foto não está em um formato aceito.');
+      if (!photoBlob.size || photoBlob.size > 8 * 1024 * 1024) throw new Error('A foto deve ter até 8 MB.');
+      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[photoBlob.type];
+      const form = new FormData();
+      form.append('id', normalizedId);
+      form.append('jobId', String(jobId));
+      form.append('file', photoBlob, normalizedId + '.' + extension);
+      return form;
+    }
+
+    async function photoBlobFromTask_(task) {
+      if (task && task.blob instanceof Blob) return task.blob;
+      // Lê também tarefas antigas, armazenadas como data URL.
+      if (task && typeof task.dataUrl === 'string' && task.dataUrl.startsWith('data:image/')) {
+        const response = await fetch(task.dataUrl);
+        return response.blob();
+      }
+      throw new Error('A foto pendente não está disponível no armazenamento local.');
+    }
+
+    async function photoQueueUpload_(task) {
       const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
       if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
-      const form = await makeR2PhotoForm_(task.id, task.dataUrl, task.jobId);
+      const form = await makeR2PhotoForm_(task.id, await photoBlobFromTask_(task), task.jobId);
       const response = await fetch(base + '/upload', { method: 'POST', body: form });
       let result = {};
       try { result = await response.json(); } catch (_) {}
@@ -182,10 +189,9 @@
 
     function retryPhotoUploads() { processPhotoQueue_(true); }
 
-    async function startScanner(cameraId, fallbackAttempt) {
+    async function startScanner() {
       const status = document.getElementById('status');
       const button = document.getElementById('retryButton');
-      const cameraSelect = document.getElementById('cameraSelect');
       button.classList.add('hidden');
       document.getElementById('loadingOverlay').classList.remove('hidden');
       if (!window.isSecureContext) {
@@ -201,16 +207,14 @@
         return;
       }
       button.disabled = true;
-      status.textContent = cameraId ? 'Abrindo a câmera selecionada...' : 'Solicitando acesso à câmera...';
+      status.textContent = 'Solicitando acesso à câmera traseira...';
       try {
         if (qrReader) {
           try { await qrReader.clear(); } catch (clearErr) {}
         }
         qrReader = new Html5Qrcode('reader');
-        const cameraConfig = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'environment' };
-        await qrReader.start(cameraConfig, scannerConfig, onQrDecoded, () => {});
+        await qrReader.start({ facingMode: 'environment' }, scannerConfig, onQrDecoded, () => {});
         document.getElementById('loadingOverlay').classList.add('hidden');
-        cameraSelect.classList.add('hidden');
         status.textContent = 'Câmera ativa. Aponte para o QR Code.';
       } catch (err) {
         document.getElementById('loadingOverlay').classList.add('hidden');
@@ -218,47 +222,13 @@
         button.classList.remove('hidden');
         try { if (qrReader) await qrReader.clear(); } catch (clearErr) {}
         qrReader = null;
-        const cameras = await loadCameraChoices();
-        if (!fallbackAttempt && cameras.length) {
-          await startScanner(cameras[0].id, true);
-          return;
-        }
         const detail = err && err.message ? err.message : String(err || 'Erro desconhecido');
-        status.textContent = cameras.length
-          ? 'Não foi possível iniciar a câmera traseira. Feche outros programas que possam estar usando a câmera (Meet, Zoom, Teams ou Câmera) e tente novamente. Detalhe: ' + detail
-          : 'Não foi possível iniciar a câmera. Confira a permissão do navegador e se outro programa está usando a webcam. Detalhe: ' + detail;
-      }
-    }
-
-    async function loadCameraChoices() {
-      const cameraSelect = document.getElementById('cameraSelect');
-      cameraSelect.innerHTML = '';
-      try {
-        const cameras = await Html5Qrcode.getCameras();
-        if (!cameras || !cameras.length) {
-          cameraSelect.classList.add('hidden');
-          return 0;
-        }
-        const rearCameras = cameras.filter(camera => /back|rear|environment|traseir|posterior|facing back/i.test(camera.label || ''));
-        const frontCameras = cameras.filter(camera => /front|user|frontal|frente|selfie|facing user/i.test(camera.label || ''));
-        const availableCameras = rearCameras.length
-          ? rearCameras
-          : cameras.filter(camera => !frontCameras.includes(camera));
-        if (!availableCameras.length) {
-          cameraSelect.classList.add('hidden');
-          return [];
-        }
-        preferredRearCameraId = availableCameras[0].id;
-        cameraSelect.classList.add('hidden');
-        return availableCameras;
-      } catch (err) {
-        cameraSelect.classList.add('hidden');
-        return [];
+        status.textContent = 'Não foi possível iniciar a câmera traseira. Confira a permissão do navegador e feche outros programas que possam estar usando a câmera. Detalhe: ' + detail;
       }
     }
 
     function retryScanner() {
-      startScanner(preferredRearCameraId, Boolean(preferredRearCameraId));
+      startScanner();
     }
 
     async function onQrDecoded(decodedText) {

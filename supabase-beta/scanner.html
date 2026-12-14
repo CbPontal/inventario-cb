@@ -66,7 +66,7 @@
     let preferredRearCameraId = '';
     let photoQueueRunning = false;
     let photoQueueDbPromise = null;
-    const DRIVE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+    const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
 
     const scannerConfig = { fps: 10, qrbox: { width: 250, height: 250 } };
 
@@ -115,25 +115,18 @@
     }
 
     async function photoQueueUpload_(task) {
-      const body = new URLSearchParams({ action: 'photoUpload', jobId: task.jobId, payload: JSON.stringify({ id: task.id, photoDataUrl: task.dataUrl, syncSheet: false }) });
-      await fetch(DRIVE_APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body });
-      const deadline = Date.now() + 90000;
-      while (Date.now() < deadline) {
-        const callback = '__photoQueueStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2), script = document.createElement('script');
-        const status = await new Promise((resolve, reject) => {
-          let finished = false;
-          const finish = (error, value) => { if (finished) return; finished = true; clearTimeout(timer); delete window[callback]; script.remove(); error ? reject(error) : resolve(value); };
-          window[callback] = value => finish(null, value);
-          script.onerror = () => finish(new Error('Não foi possível consultar o envio da foto.'));
-          const timer = setTimeout(() => finish(new Error('A consulta do envio da foto demorou.')), 30000);
-          script.src = DRIVE_APPS_SCRIPT_URL + '?action=status&jobId=' + encodeURIComponent(task.jobId) + '&callback=' + callback; document.body.appendChild(script);
-        });
-        if (status && status.done) { if (!status.success) throw new Error(status.error || 'Falha ao enviar a foto.'); return status.result; }
-        await new Promise(resolve => setTimeout(resolve, 900));
-      }
-      throw new Error('A foto segue pendente e será retomada quando o app abrir novamente.');
+      const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
+      if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
+      if (!/^PTL-\d{4,}$/i.test(String(task.id || '')) || !/^[a-f0-9]{32}$/i.test(String(task.jobId || ''))) throw new Error('Dados do envio de foto inválidos.');
+      const response = await fetch(base + '/upload', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: String(task.id).toUpperCase(), jobId: task.jobId, photoDataUrl: task.dataUrl })
+      });
+      let result = {};
+      try { result = await response.json(); } catch (_) {}
+      if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
+      return result;
     }
-
     async function photoQueueSaveUrl_(task, url) {
       const config = window.INVENTARIO_SUPABASE_CONFIG || {}, base = String(config.url || '').replace(/\/$/, ''), key = String(config.publishableKey || '');
       if (!base || !key) throw new Error('A configuração do Supabase não está disponível no leitor.');
@@ -282,3 +275,4 @@
   <script src="./pwa-register.js" data-pwa-register defer></script>
 </body>
 </html>
+

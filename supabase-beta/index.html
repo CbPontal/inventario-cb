@@ -270,7 +270,7 @@
 
   const EXTERNAL_SCANNER_URL = 'https://cbpontal.github.io/inventario-cb/supabase-beta/scanner.html';
   const SUPABASE_CONFIG = window.INVENTARIO_SUPABASE_CONFIG || {};
-  const DRIVE_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeH06CmyqBNuKYReBDSRjj1Z3LOBzy_vZhu0SrhkoMHju0-Zn_EPl-zIVMbkWTdCdpQ/exec';
+  const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
   let supabaseRowsCache = null;
   let supabaseRowsCachedAt = 0;
   let photoQueueRunning = false;
@@ -369,74 +369,20 @@
     return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
   }
 
-  function driveStatusGet_(jobId) {
-    return new Promise((resolve, reject) => {
-      const callbackName = '__driveStatus_' + Date.now() + '_' + Math.random().toString(36).slice(2);
-      const script = document.createElement('script'), query = new URLSearchParams({ action: 'status', jobId, callback: callbackName });
-      let finished = false;
-      const finish = (error, value) => { if (finished) return; finished = true; clearTimeout(timer); delete window[callbackName]; script.remove(); error ? reject(error) : resolve(value); };
-      window[callbackName] = value => finish(null, value);
-      script.onerror = () => finish(new Error('Não foi possível consultar o envio da foto ao Google Drive.'));
-      const timer = setTimeout(() => finish(new Error('O envio da foto ao Drive demorou mais que o esperado.')), 30000);
-      script.src = DRIVE_APPS_SCRIPT_URL + '?' + query.toString(); document.body.appendChild(script);
+  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
+    const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
+    if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para ativar o envio de fotos.');
+    if (!/^PTL-\d{4,}$/i.test(String(id || ''))) throw new Error('ID do patrimônio inválido para envio da foto.');
+    if (!/^[a-f0-9]{32}$/i.test(String(stableJobId || ''))) throw new Error('Identificador do envio inválido.');
+    const response = await fetch(base + '/upload', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: String(id).toUpperCase(), jobId: stableJobId, photoDataUrl })
     });
+    let result = {};
+    try { result = await response.json(); } catch (_) {}
+    if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
+    return result;
   }
-
-  async function uploadPhotoToDrive_(photoDataUrl, id, stableJobId) {
-    if (!window.crypto || !crypto.randomUUID) throw new Error('Este navegador não conseguiu iniciar um envio seguro.');
-    const jobId = stableJobId || crypto.randomUUID().replace(/-/g, ''), body = new URLSearchParams({ action: 'photoUpload', jobId, payload: JSON.stringify({ id, photoDataUrl, syncSheet: false }) });
-    await fetch(DRIVE_APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body });
-    const deadline = Date.now() + 90000;
-    while (Date.now() < deadline) {
-      const response = await driveStatusGet_(jobId);
-      if (response && response.done) {
-        if (!response.success) throw new Error(response.error || 'Não foi possível salvar a foto no Google Drive.');
-        return response.result;
-      }
-      await new Promise(resolve => setTimeout(resolve, 900));
-    }
-    throw new Error('A foto foi enviada, mas o Drive não confirmou a tempo. Consulte o cadastro antes de repetir.');
-  }
-
-  function openPhotoQueueDb_() {
-    if (photoQueueDbPromise) return photoQueueDbPromise;
-    photoQueueDbPromise = new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) { reject(new Error('Este navegador não permite guardar a fila de fotos.')); return; }
-      const request = indexedDB.open('inventario-cb-supabase-photo-queue', 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains('uploads')) request.result.createObjectStore('uploads', { keyPath: 'jobId' });
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Não foi possível abrir a fila de fotos.'));
-    });
-    return photoQueueDbPromise;
-  }
-
-  async function storePhotoTask_(task) {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('uploads', 'readwrite'); tx.objectStore('uploads').put(task);
-      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a foto para envio.'));
-    });
-  }
-
-  async function listPhotoTasks_() {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
-      request.onsuccess = () => resolve((request.result || []).sort((a, b) => a.createdAt - b.createdAt));
-      request.onerror = () => reject(request.error || new Error('Não foi possível ler a fila de fotos.'));
-    });
-  }
-
-  async function removePhotoTask_(jobId) {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('uploads', 'readwrite'); tx.objectStore('uploads').delete(jobId);
-      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
-    });
-  }
-
   async function savePhotoUrlToSupabase_(id, url) {
     const query = new URLSearchParams({ id: 'eq.' + id });
     await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { foto_url: url, updated_at: new Date().toISOString() } });
@@ -471,7 +417,7 @@
         if (task.state === 'failed') { showPhotoUploadBar_('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error'); break; }
         showPhotoUploadBar_('ENVIANDO FOTO DE ' + task.id + '. VOCÊ PODE CONTINUAR CADASTRANDO.');
         try {
-          const photo = await uploadPhotoToDrive_(task.dataUrl, task.id, task.jobId);
+          const photo = await uploadPhotoToR2_(task.dataUrl, task.id, task.jobId);
           await savePhotoUrlToSupabase_(task.id, photo.url);
           await removePhotoTask_(task.jobId);
           tasks = await listPhotoTasks_();
@@ -1008,6 +954,7 @@
   <script src="./pwa-register.js" data-pwa-register defer></script>
 </body>
 </html>
+
 
 
 

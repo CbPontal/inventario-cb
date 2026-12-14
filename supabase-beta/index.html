@@ -384,7 +384,9 @@
     form.append('jobId', String(jobId));
     form.append('file', photoBlob, normalizedId + '.' + extension);
     return form;
-  }  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
+  }
+
+  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
     const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
     if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
     const form = await makeR2PhotoForm_(id, photoDataUrl, stableJobId);
@@ -393,7 +395,9 @@
     try { result = await response.json(); } catch (_) {}
     if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
     return result;
-  }  async function savePhotoUrlToSupabase_(id, url) {
+  }
+
+  async function savePhotoUrlToSupabase_(id, url) {
     const query = new URLSearchParams({ id: 'eq.' + id });
     await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { foto_url: url, updated_at: new Date().toISOString() } });
     supabaseRowsCache = null;
@@ -412,6 +416,48 @@
     document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
   }
 
+  function openPhotoQueueDb_() {
+    if (photoQueueDbPromise) return photoQueueDbPromise;
+    photoQueueDbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) { reject(new Error('Este navegador não permite guardar a fila de fotos.')); return; }
+      const request = indexedDB.open('inventario-cb-supabase-photo-queue', 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains('uploads')) request.result.createObjectStore('uploads', { keyPath: 'jobId' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Não foi possível abrir a fila de fotos.'));
+    });
+    return photoQueueDbPromise;
+  }
+
+  async function storePhotoTask_(task) {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('uploads', 'readwrite');
+      tx.objectStore('uploads').put(task);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a foto para envio.'));
+    });
+  }
+
+  async function listPhotoTasks_() {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
+      request.onsuccess = () => resolve((request.result || []).sort((a, b) => a.createdAt - b.createdAt));
+      request.onerror = () => reject(request.error || new Error('Não foi possível ler a fila de fotos.'));
+    });
+  }
+
+  async function removePhotoTask_(jobId) {
+    const db = await openPhotoQueueDb_();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('uploads', 'readwrite');
+      tx.objectStore('uploads').delete(jobId);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
+    });
+  }
   async function processPhotoQueue_(retryFailed = false) {
     if (photoQueueRunning) return;
     photoQueueRunning = true; clearTimeout(photoUploadHideTimer);
@@ -621,6 +667,7 @@
   }
 
   function getDriveThumbnailUrl(value) {
+  function resolveStoredPhotoUrl(value) {
     const url = String(value || '').trim();
     if (!url || url.startsWith('data:image/')) return url;
     const match = url.match(/(?:[?&]id=|\/d\/)([A-Za-z0-9_-]{20,})/);
@@ -634,6 +681,7 @@
     const frame = document.getElementById('photoImageFrame');
     const empty = document.getElementById('photoEmptyState');
     const photoUrl = getDriveThumbnailUrl(value);
+    const photoUrl = resolveStoredPhotoUrl(value);
 
     if (!photoUrl) {
       image.removeAttribute('src');
@@ -657,6 +705,7 @@
     const image = document.getElementById('photoModalImage');
     const empty = document.getElementById('photoModalEmpty');
     const photoUrl = getDriveThumbnailUrl(selectedPhotoDataUrl || document.getElementById('foto').value);
+    const photoUrl = resolveStoredPhotoUrl(selectedPhotoDataUrl || document.getElementById('foto').value);
     image.onerror = () => {
       image.onerror = null;
       image.classList.add('hidden');

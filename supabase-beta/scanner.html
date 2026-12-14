@@ -114,20 +114,31 @@
       document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
     }
 
-    async function photoQueueUpload_(task) {
+    async function makeR2PhotoForm_(id, dataUrl, jobId) {
+    const normalizedId = String(id || '').trim().toUpperCase();
+    if (!/^PTL-\d{4,}$/.test(normalizedId)) throw new Error('ID do patrimônio inválido para envio da foto.');
+    if (!/^[a-f0-9]{32}$/i.test(String(jobId || ''))) throw new Error('Identificador do envio inválido.');
+    if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(String(dataUrl || ''))) throw new Error('A foto não está em um formato aceito.');
+    const photoResponse = await fetch(dataUrl);
+    const photoBlob = await photoResponse.blob();
+    if (!photoBlob.size || photoBlob.size > 8 * 1024 * 1024) throw new Error('A foto deve ter até 8 MB.');
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[photoBlob.type];
+    if (!extension) throw new Error('Formato aceito: JPG, PNG ou WebP.');
+    const form = new FormData();
+    form.append('id', normalizedId);
+    form.append('jobId', String(jobId));
+    form.append('file', photoBlob, normalizedId + '.' + extension);
+    return form;
+  }    async function photoQueueUpload_(task) {
       const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
       if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
-      if (!/^PTL-\d{4,}$/i.test(String(task.id || '')) || !/^[a-f0-9]{32}$/i.test(String(task.jobId || ''))) throw new Error('Dados do envio de foto inválidos.');
-      const response = await fetch(base + '/upload', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: String(task.id).toUpperCase(), jobId: task.jobId, photoDataUrl: task.dataUrl })
-      });
+      const form = await makeR2PhotoForm_(task.id, task.dataUrl, task.jobId);
+      const response = await fetch(base + '/upload', { method: 'POST', body: form });
       let result = {};
       try { result = await response.json(); } catch (_) {}
       if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
       return result;
-    }
-    async function photoQueueSaveUrl_(task, url) {
+    }    async function photoQueueSaveUrl_(task, url) {
       const config = window.INVENTARIO_SUPABASE_CONFIG || {}, base = String(config.url || '').replace(/\/$/, ''), key = String(config.publishableKey || '');
       if (!base || !key) throw new Error('A configuração do Supabase não está disponível no leitor.');
       const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=minimal' };

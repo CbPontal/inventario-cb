@@ -214,7 +214,7 @@
 
       <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
       <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
-      <input id="foto" class="hidden" type="url" readonly placeholder="Link da foto no Drive">
+      <input id="foto" class="hidden" type="url" readonly placeholder="Link da foto armazenada">
 
       <div class="actions">
         <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
@@ -369,21 +369,31 @@
     return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
   }
 
-  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
+  async function makeR2PhotoForm_(id, dataUrl, jobId) {
+    const normalizedId = String(id || '').trim().toUpperCase();
+    if (!/^PTL-\d{4,}$/.test(normalizedId)) throw new Error('ID do patrimônio inválido para envio da foto.');
+    if (!/^[a-f0-9]{32}$/i.test(String(jobId || ''))) throw new Error('Identificador do envio inválido.');
+    if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(String(dataUrl || ''))) throw new Error('A foto não está em um formato aceito.');
+    const photoResponse = await fetch(dataUrl);
+    const photoBlob = await photoResponse.blob();
+    if (!photoBlob.size || photoBlob.size > 8 * 1024 * 1024) throw new Error('A foto deve ter até 8 MB.');
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[photoBlob.type];
+    if (!extension) throw new Error('Formato aceito: JPG, PNG ou WebP.');
+    const form = new FormData();
+    form.append('id', normalizedId);
+    form.append('jobId', String(jobId));
+    form.append('file', photoBlob, normalizedId + '.' + extension);
+    return form;
+  }  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
     const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
-    if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para ativar o envio de fotos.');
-    if (!/^PTL-\d{4,}$/i.test(String(id || ''))) throw new Error('ID do patrimônio inválido para envio da foto.');
-    if (!/^[a-f0-9]{32}$/i.test(String(stableJobId || ''))) throw new Error('Identificador do envio inválido.');
-    const response = await fetch(base + '/upload', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: String(id).toUpperCase(), jobId: stableJobId, photoDataUrl })
-    });
+    if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
+    const form = await makeR2PhotoForm_(id, photoDataUrl, stableJobId);
+    const response = await fetch(base + '/upload', { method: 'POST', body: form });
     let result = {};
     try { result = await response.json(); } catch (_) {}
     if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
     return result;
-  }
-  async function savePhotoUrlToSupabase_(id, url) {
+  }  async function savePhotoUrlToSupabase_(id, url) {
     const query = new URLSearchParams({ id: 'eq.' + id });
     await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { foto_url: url, updated_at: new Date().toISOString() } });
     supabaseRowsCache = null;
@@ -809,7 +819,7 @@
         btn.disabled = false;
         btn.textContent = 'Salvar e ler próximo QR';
         const message = photoForQueue
-          ? (result.action === 'created' ? 'Dados cadastrados no Supabase. A foto ainda está subindo para o Drive. Você pode continuar cadastrando; acompanhe a barra no rodapé.' : 'Dados atualizados no Supabase. A foto ainda está subindo para o Drive. Você pode continuar cadastrando; acompanhe a barra no rodapé.')
+          ? (result.action === 'created' ? 'Dados cadastrados no Supabase. A foto ainda está subindo para o armazenamento R2. Você pode continuar cadastrando; acompanhe a barra no rodapé.' : 'Dados atualizados no Supabase. A foto ainda está subindo para o armazenamento R2. Você pode continuar cadastrando; acompanhe a barra no rodapé.')
           : (result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!');
         showDialog(message, 'Concluído')
           .then(() => backToScanner());
@@ -902,7 +912,7 @@
           hideLoading();
           saveButton.disabled = false;
           saveButton.textContent = 'Salvar e ler próximo QR';
-          setMessage('Foto pronta. Ao salvar, ela será enviada ao Drive e vinculada ao cadastro.');
+          setMessage('Foto pronta. Ao salvar, ela será enviada ao R2 e vinculada ao cadastro.');
         } catch (error) {
           photoProcessing = false;
           hideLoading();

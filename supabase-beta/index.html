@@ -205,7 +205,7 @@
 
       <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
       <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
-      <input id="foto" class="hidden" type="url" readonly placeholder="Foto não configurada nesta versão">
+      <input id="foto" class="hidden" type="url" readonly placeholder="Foto armazenada no Cloudflare R2">
 
       <div class="actions">
         <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
@@ -379,6 +379,22 @@
     return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
   }
 
+  const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
+
+  async function uploadPhotoToR2_(photoDataUrl, id) {
+    if (!photoDataUrl || !photoDataUrl.startsWith('data:image/')) throw new Error('A foto selecionada não está pronta para envio.');
+    if (!window.crypto || !crypto.randomUUID) throw new Error('Este navegador não conseguiu iniciar um envio seguro.');
+    const blob = await (await fetch(photoDataUrl)).blob();
+    const form = new FormData();
+    form.append('id', id);
+    form.append('jobId', crypto.randomUUID().replace(/-/g, ''));
+    form.append('file', blob, id + '.' + ((blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')));
+    const response = await fetch(R2_PHOTO_WORKER_URL + '/upload', { method: 'POST', body: form });
+    let result;
+    try { result = await response.json(); } catch (_) { throw new Error('O serviço de fotos respondeu em formato inválido.'); }
+    if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível enviar a foto ao armazenamento.');
+    return result.url;
+  }
   async function apiPost(action, payload) {
     if (action === 'delete') {
       const id = String(payload.id || '').trim().toUpperCase();
@@ -396,6 +412,7 @@
     const checkQuery = new URLSearchParams({ select: 'id', id: 'eq.' + id, limit: '1' });
     const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString());
     const actionResult = existing.length ? 'updated' : 'created';
+    if (payload.photoDataUrl) record.foto = await uploadPhotoToR2_(payload.photoDataUrl, id);
     const today = isoTodaySaoPaulo_();
     const row = {
       id,
@@ -846,7 +863,7 @@
           hideLoading();
           saveButton.disabled = false;
           saveButton.textContent = 'Salvar e ler próximo QR';
-          setMessage('Foto em pré-visualização. O envio de fotos está pausado; ao salvar, somente os dados do cadastro serão gravados.');
+          setMessage('Foto em pré-visualização. A foto será enviada ao Cloudflare R2 junto com o cadastro.');
         } catch (error) {
           photoProcessing = false;
           hideLoading();

@@ -59,7 +59,6 @@
     button:disabled { opacity: .55; cursor: wait; }
     .primary { background: var(--blue); color: white; }
     .secondary { background: #e8eef2; color: var(--navy); }
-    .secondary { background: #cbd5e1; color: var(--navy); }
     .danger { background: #7f1d1d; color: #fee2e2; border: 1px solid #b91c1c; }
     .success { color: var(--green); font-weight: 700; }
     .status { padding: 10px 12px; border-radius: 9px; background: #334155; color: #e2e8f0; margin: 10px 0; font-size: 14px; }
@@ -97,19 +96,9 @@
     .location-add-actions button { flex: 1; padding: 9px; min-height: 38px; font-size: 13px; }
     .manual-box { position: relative; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #0f172a; }
     .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #e8eef2; color: var(--navy); font-size: 20px; }
-    .manual-box .close-manual { position: absolute; top: 7px; right: 7px; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; background: #cbd5e1; color: var(--navy); font-size: 20px; }
     .notice-toast { position: fixed; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 28px)); padding: 14px 16px; border-radius: 12px; background: #1e293b; color: #f8fafc; border: 1px solid var(--border); box-shadow: 0 10px 30px #0006; }
     .notice-toast.error { border-color: #b91c1c; background: #7f1d1d; color: #fee2e2; }
     .notice-toast.success { border-color: #166534; background: #14532d; color: #dcfce7; }
-    .photo-upload-bar { position: fixed; z-index: 35; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: min(620px, calc(100% - 24px)); margin: 0 auto; padding: 11px 13px; border: 1px solid #3b82f6; border-radius: 12px; background: #172554; color: #eff6ff; box-shadow: 0 10px 30px #0008; }
-    .photo-upload-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; }
-    .photo-upload-line button { min-height: 30px; padding: 5px 10px; font-size: 12px; }
-    .photo-upload-track { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 99px; background: #334155; }
-    .photo-upload-fill { width: 35%; height: 100%; border-radius: inherit; background: #38bdf8; animation: upload-slide 1.2s ease-in-out infinite alternate; }
-    .photo-upload-bar.complete .photo-upload-fill { width: 100%; animation: none; background: #4ade80; }
-    .photo-upload-bar.error { border-color: #b91c1c; background: #450a0a; }
-    .photo-upload-bar.error .photo-upload-fill { width: 100%; animation: none; background: #f87171; }
-    @keyframes upload-slide { from { transform: translateX(-25%); } to { transform: translateX(190%); } }
     .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,.62); }
     .overlay-card { width: min(420px, 100%); padding: 22px; border-radius: 16px; background: #1e293b; color: #f8fafc; box-shadow: 0 18px 50px #0008; text-align: center; }
     .overlay-card h2 { margin: 0 0 10px; }
@@ -216,7 +205,7 @@
 
       <input id="fotoArquivo" class="hidden" type="file" accept="image/*">
       <input id="fotoCameraArquivo" class="hidden" type="file" accept="image/*" capture="environment">
-      <input id="foto" class="hidden" type="url" readonly placeholder="Link da foto armazenada">
+      <input id="foto" class="hidden" type="url" readonly placeholder="Foto não configurada nesta versão">
 
       <div class="actions">
         <button class="primary" id="saveBtn" onclick="save()">Salvar e ler próximo QR</button>
@@ -227,10 +216,6 @@
   </main>
 
   <div id="noticeToast" class="notice-toast hidden" role="status" aria-live="polite"></div>
-  <div id="photoUploadBar" class="photo-upload-bar hidden" role="status" aria-live="polite">
-    <div class="photo-upload-line"><span id="photoUploadText">ENVIANDO FOTO...</span><button id="retryPhotoUploadBtn" class="secondary hidden" type="button" onclick="retryPhotoUploads()">Tentar novamente</button></div>
-    <div class="photo-upload-track"><div id="photoUploadFill" class="photo-upload-fill"></div></div>
-  </div>
   <div id="loadingOverlay" class="overlay hidden" role="alert" aria-live="assertive" aria-busy="true">
     <div class="overlay-card"><div class="spinner" aria-hidden="true"></div><h2 id="loadingTitle">Carregando</h2><p id="loadingText">Aguarde…</p></div>
   </div>
@@ -266,27 +251,14 @@
 <script src="./supabase-config.js"></script>
 <script>
   let selectedPhotoDataUrl = '';
-  let selectedPhotoBlob = null;
-  let selectedPhotoPreviewUrl = '';
   let photoProcessing = false;
   let toastTimer = null;
   let cachedLocations = [];
-  let currentRecordFound = false;
-  let referenceCatalogCache = null;
-  let referenceCatalogPromise = null;
-  let activeLookupToken = 0;
-  const REFERENCE_CACHE_KEY = 'inventario-cb-supabase-references-v1';
-  const REFERENCE_CACHE_TTL = 2 * 60 * 1000;
 
   const EXTERNAL_SCANNER_URL = 'https://cbpontal.github.io/inventario-cb/supabase-beta/scanner.html';
   const SUPABASE_CONFIG = window.INVENTARIO_SUPABASE_CONFIG || {};
-  const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
   let supabaseRowsCache = null;
   let supabaseRowsCachedAt = 0;
-  let photoQueueRunning = false;
-  let photoQueueDbPromise = null;
-  let replacedPhotoUrl = '';
-  let photoUploadHideTimer = null;
 
   function supabaseSettings_() {
     const url = String(SUPABASE_CONFIG.url || '').replace(/\/$/, '');
@@ -302,9 +274,11 @@
     const headers = { apikey: settings.key, Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.prefer) headers.Prefer = options.prefer;
+    // Chaves anon antigas sao JWT; chaves publishable novas nao devem ser enviadas como Bearer.
     if (settings.key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + settings.key;
     const response = await fetch(settings.url + '/rest/v1/' + resource, {
-      method: options.method || 'GET', headers,
+      method: options.method || 'GET',
+      headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body)
     });
     const text = await response.text();
@@ -319,92 +293,24 @@
 
   async function loadSupabaseRows_(force = false) {
     if (!force && supabaseRowsCache && Date.now() - supabaseRowsCachedAt < 15000) return supabaseRowsCache;
-    const rows = [], pageSize = 1000;
+    const rows = [];
+    const pageSize = 1000;
     for (let offset = 0; ; offset += pageSize) {
       const query = new URLSearchParams({ select: '*', order: 'id.asc', limit: String(pageSize), offset: String(offset) });
       const page = await supabaseRequest_('patrimonios?' + query.toString());
       if (!Array.isArray(page)) throw new Error('A resposta do Supabase não contém uma lista de patrimônios.');
       rows.push(...page);
       if (page.length < pageSize) break;
-  function normalizeReferenceList_(values) {
-    return [...new Set((values || []).map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }
-
-  function normalizeReferenceCatalog_(rows) {
-    return {
-      locations: normalizeReferenceList_(rows.map(row => row.localizacao)),
-      suggestions: {
-        item: normalizeReferenceList_(rows.map(row => row.item)),
-        marca: normalizeReferenceList_(rows.map(row => row.marca)),
-        modelo: normalizeReferenceList_(rows.map(row => row.modelo))
-      }
-    };
-  }
-
-  function readReferenceCatalogCache_() {
-    if (referenceCatalogCache && Date.now() - referenceCatalogCache.cachedAt < REFERENCE_CACHE_TTL) return referenceCatalogCache;
-    try {
-      const saved = JSON.parse(localStorage.getItem(REFERENCE_CACHE_KEY) || 'null');
-      if (saved && Date.now() - Number(saved.cachedAt) < REFERENCE_CACHE_TTL && saved.catalog) {
-        referenceCatalogCache = saved;
-        return saved;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  function writeReferenceCatalogCache_(catalog) {
-    const saved = { cachedAt: Date.now(), catalog };
-    referenceCatalogCache = saved;
-    try { localStorage.setItem(REFERENCE_CACHE_KEY, JSON.stringify(saved)); } catch (_) {}
-    return catalog;
-  }
-
-  function invalidateReferenceCatalogCache_() {
-    referenceCatalogCache = null;
-    try { localStorage.removeItem(REFERENCE_CACHE_KEY); } catch (_) {}
-  }
-
-  async function loadReferenceCatalog_(force = false) {
-    if (!force) {
-      const cached = readReferenceCatalogCache_();
-      if (cached) return cached.catalog;
-      if (referenceCatalogPromise) return referenceCatalogPromise;
     }
-    supabaseRowsCache = rows; supabaseRowsCachedAt = Date.now(); return rows;
-    referenceCatalogPromise = (async () => {
-      const rows = [], pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        const query = new URLSearchParams({ select: 'id,localizacao,item,marca,modelo', order: 'id.asc', limit: String(pageSize), offset: String(offset) });
-        const page = await supabaseRequest_('patrimonios?' + query.toString());
-        if (!Array.isArray(page)) throw new Error('A resposta do Supabase não contém sugestões válidas.');
-        rows.push(...page);
-        if (page.length < pageSize) break;
-      }
-      return writeReferenceCatalogCache_(normalizeReferenceCatalog_(rows));
-    })();
-    try { return await referenceCatalogPromise; }
-    finally { referenceCatalogPromise = null; }
-  }
-
-  function addRecordToReferenceCatalogCache_(record) {
-    const cached = readReferenceCatalogCache_();
-    if (!cached) return;
-    const next = {
-      locations: normalizeReferenceList_([...(cached.catalog.locations || []), record.localizacao]),
-      suggestions: {
-        item: normalizeReferenceList_([...(cached.catalog.suggestions.item || []), record.item]),
-        marca: normalizeReferenceList_([...(cached.catalog.suggestions.marca || []), record.marca]),
-        modelo: normalizeReferenceList_([...(cached.catalog.suggestions.modelo || []), record.modelo])
-      }
-    };
-    writeReferenceCatalogCache_(next);
+    supabaseRowsCache = rows;
+    supabaseRowsCachedAt = Date.now();
+    return rows;
   }
 
   function isoTodaySaoPaulo_() {
-    const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
-      .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
     return parts.year + '-' + parts.month + '-' + parts.day;
   }
 
@@ -415,18 +321,34 @@
   }
 
   function recordFromSupabase_(row) {
-    return { id: row.id || '', patrimonioGpm: row.patrimonio_gpm || '', patrimonioPmpr: row.patrimonio_pmpr || '',
-      patrimonioPrefeitura: row.patrimonio_prefeitura || '', item: row.item || '', localizacao: row.localizacao || '',
-      marca: row.marca || '', modelo: row.modelo || '', serie: row.serie || '', estado: row.estado || '',
-      ultimaVerificacao: displayDateFromDb_(row.ultima_verificacao), descricao: row.descricao || '', foto: row.foto_url || '' };
+    return {
+      id: row.id || '',
+      patrimonioGpm: row.patrimonio_gpm || '',
+      patrimonioPmpr: row.patrimonio_pmpr || '',
+      patrimonioPrefeitura: row.patrimonio_prefeitura || '',
+      item: row.item || '',
+      localizacao: row.localizacao || '',
+      marca: row.marca || '',
+      modelo: row.modelo || '',
+      serie: row.serie || '',
+      estado: row.estado || '',
+      ultimaVerificacao: displayDateFromDb_(row.ultima_verificacao),
+      descricao: row.descricao || '',
+      foto: row.foto_url || ''
+    };
   }
 
   function referencesFromRows_(rows) {
     const unique = values => [...new Set(values.map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return { locations: unique(rows.map(row => row.localizacao)), suggestions: {
-      item: unique(rows.map(row => row.item)), marca: unique(rows.map(row => row.marca)), modelo: unique(rows.map(row => row.modelo))
-    }};
+    return {
+      locations: unique(rows.map(row => row.localizacao)),
+      suggestions: {
+        item: unique(rows.map(row => row.item)),
+        marca: unique(rows.map(row => row.marca)),
+        modelo: unique(rows.map(row => row.modelo))
+      }
+    };
   }
 
   function hasRecordData_(row) {
@@ -435,205 +357,67 @@
   }
 
   async function apiGet(action, params = {}) {
-    const rows = await loadSupabaseRows_(), references = referencesFromRows_(rows);
+    const rows = await loadSupabaseRows_();
+    const references = referencesFromRows_(rows);
     if (action === 'locations') return { success: true, result: { locations: references.locations } };
     if (action === 'suggestions') return { success: true, result: references.suggestions };
-    if (action === 'locations' || action === 'suggestions') {
-      const references = await loadReferenceCatalog_();
-      return { success: true, result: action === 'locations' ? { locations: references.locations } : references.suggestions };
-    }
     if (action !== 'bootstrap' && action !== 'lookup') throw new Error('Operação de consulta não reconhecida: ' + action);
-    const id = String(params.id || '').trim().toUpperCase(), row = rows.find(item => String(item.id || '').toUpperCase() === id);
+
     const id = String(params.id || '').trim().toUpperCase();
-    const recordQuery = new URLSearchParams({ select: '*', id: 'eq.' + id, limit: '1' });
-    const recordRows = await supabaseRequest_('patrimonios?' + recordQuery.toString());
-    if (!Array.isArray(recordRows)) throw new Error('A resposta do Supabase não contém o cadastro solicitado.');
-    const row = recordRows[0] || null;
+    const row = rows.find(record => String(record.id || '').toUpperCase() === id);
     let recordResult;
-    if (!row) recordResult = { found: false, id, record: { id, patrimonioGpm: '', patrimonioPmpr: '', patrimonioPrefeitura: '', item: '', localizacao: '', marca: '', modelo: '', serie: '', estado: '', ultimaVerificacao: '', descricao: '', foto: '' } };
-    else {
-      const verifiedDate = isoTodaySaoPaulo_(), query = new URLSearchParams({ id: 'eq.' + id });
+    if (!row) {
+      recordResult = { found: false, id, record: { id, patrimonioGpm: '', patrimonioPmpr: '', patrimonioPrefeitura: '', item: '', localizacao: '', marca: '', modelo: '', serie: '', estado: '', ultimaVerificacao: '', descricao: '', foto: '' } };
+    } else {
+      const verifiedDate = isoTodaySaoPaulo_();
+      const query = new URLSearchParams({ id: 'eq.' + id });
       await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { ultima_verificacao: verifiedDate, updated_at: new Date().toISOString() } });
-      row.ultima_verificacao = verifiedDate; row.updated_at = new Date().toISOString();
-      // Mostra o cadastro assim que o GET termina; a data de verificação é atualizada sem bloquear a tela.
-      supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { ultima_verificacao: verifiedDate } })
-        .catch(error => console.warn('Não foi possível atualizar a última verificação:', error));
       row.ultima_verificacao = verifiedDate;
+      row.updated_at = new Date().toISOString();
       recordResult = { found: true, hasData: hasRecordData_(row), id, record: recordFromSupabase_(row) };
     }
     return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
-    return { success: true, result: action === 'bootstrap' ? { record: recordResult } : recordResult };
-  }
-
-  async function makeR2PhotoForm_(id, dataUrl, jobId) {
-  async function makeR2PhotoForm_(id, photoBlob, jobId) {
-    const normalizedId = String(id || '').trim().toUpperCase();
-    if (!/^PTL-\d{4,}$/.test(normalizedId)) throw new Error('ID do patrimônio inválido para envio da foto.');
-    if (!/^[a-f0-9]{32}$/i.test(String(jobId || ''))) throw new Error('Identificador do envio inválido.');
-    if (!/^data:image\/(?:jpeg|png|webp);base64,/i.test(String(dataUrl || ''))) throw new Error('A foto não está em um formato aceito.');
-    const photoResponse = await fetch(dataUrl);
-    const photoBlob = await photoResponse.blob();
-    if (!(photoBlob instanceof Blob) || !/^image\/(?:jpeg|png|webp)$/i.test(photoBlob.type)) throw new Error('A foto não está em um formato aceito.');
-    if (!photoBlob.size || photoBlob.size > 8 * 1024 * 1024) throw new Error('A foto deve ter até 8 MB.');
-    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[photoBlob.type];
-    if (!extension) throw new Error('Formato aceito: JPG, PNG ou WebP.');
-    const form = new FormData();
-    form.append('id', normalizedId);
-    form.append('jobId', String(jobId));
-    form.append('file', photoBlob, normalizedId + '.' + extension);
-    return form;
-  }
-
-  async function uploadPhotoToR2_(photoDataUrl, id, stableJobId) {
-  async function uploadPhotoToR2_(photoBlob, id, stableJobId) {
-    const base = String(R2_PHOTO_WORKER_URL || '').trim().replace(/\/$/, '');
-    if (!base || base.includes('COLE_AQUI')) throw new Error('Configure a URL do Cloudflare Worker para enviar fotos.');
-    const form = await makeR2PhotoForm_(id, photoDataUrl, stableJobId);
-    const form = await makeR2PhotoForm_(id, photoBlob, stableJobId);
-    const response = await fetch(base + '/upload', { method: 'POST', body: form });
-    let result = {};
-    try { result = await response.json(); } catch (_) {}
-    if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível salvar a foto no Cloudflare R2.');
-    return result;
-  }
-
-  async function savePhotoUrlToSupabase_(id, url) {
-    const query = new URLSearchParams({ id: 'eq.' + id });
-    await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { foto_url: url, updated_at: new Date().toISOString() } });
-    supabaseRowsCache = null;
-    if (document.getElementById('id').value === id) {
-      document.getElementById('foto').value = url;
-      renderMaterialPhoto(url);
-    }
-  }
-
-  function showPhotoUploadBar_(message, state = 'uploading') {
-    const bar = document.getElementById('photoUploadBar');
-    bar.classList.remove('hidden', 'complete', 'error');
-    if (state === 'complete') bar.classList.add('complete');
-    if (state === 'error') bar.classList.add('error');
-    document.getElementById('photoUploadText').textContent = message;
-    document.getElementById('retryPhotoUploadBtn').classList.toggle('hidden', state !== 'error');
-  }
-
-  function openPhotoQueueDb_() {
-    if (photoQueueDbPromise) return photoQueueDbPromise;
-    photoQueueDbPromise = new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) { reject(new Error('Este navegador não permite guardar a fila de fotos.')); return; }
-      const request = indexedDB.open('inventario-cb-supabase-photo-queue', 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains('uploads')) request.result.createObjectStore('uploads', { keyPath: 'jobId' });
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error || new Error('Não foi possível abrir a fila de fotos.'));
-    });
-    return photoQueueDbPromise;
-  }
-
-  async function storePhotoTask_(task) {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('uploads', 'readwrite');
-      tx.objectStore('uploads').put(task);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error('Não foi possível guardar a foto para envio.'));
-    });
-  }
-
-  async function listPhotoTasks_() {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const request = db.transaction('uploads', 'readonly').objectStore('uploads').getAll();
-      request.onsuccess = () => resolve((request.result || []).sort((a, b) => a.createdAt - b.createdAt));
-      request.onerror = () => reject(request.error || new Error('Não foi possível ler a fila de fotos.'));
-    });
-  }
-
-  async function removePhotoTask_(jobId) {
-    const db = await openPhotoQueueDb_();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('uploads', 'readwrite');
-      tx.objectStore('uploads').delete(jobId);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error || new Error('Não foi possível atualizar a fila.'));
-    });
-  }
-
-  async function photoBlobFromTask_(task) {
-    if (task && task.blob instanceof Blob) return task.blob;
-    // Compatibilidade com fotos enfileiradas pela versão anterior, que guardava data URL.
-    if (task && typeof task.dataUrl === 'string' && task.dataUrl.startsWith('data:image/')) {
-      const response = await fetch(task.dataUrl);
-      return response.blob();
-    }
-    throw new Error('A foto pendente não está disponível no armazenamento local.');
-  }
-
-  async function processPhotoQueue_(retryFailed = false) {
-    if (photoQueueRunning) return;
-    photoQueueRunning = true; clearTimeout(photoUploadHideTimer);
-    try {
-      let tasks = await listPhotoTasks_();
-      if (retryFailed) {
-        for (const task of tasks.filter(item => item.state === 'failed')) { task.state = 'queued'; task.error = ''; await storePhotoTask_(task); }
-        tasks = await listPhotoTasks_();
-      }
-      let lastCompleted = false;
-      while (tasks.length) {
-        const task = tasks[0];
-        if (task.state === 'failed') { showPhotoUploadBar_('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error'); break; }
-        showPhotoUploadBar_('ENVIANDO FOTO DE ' + task.id + '. VOCÊ PODE CONTINUAR CADASTRANDO.');
-        try {
-          const photo = await uploadPhotoToR2_(task.dataUrl, task.id, task.jobId);
-          const photo = await uploadPhotoToR2_(await photoBlobFromTask_(task), task.id, task.jobId);
-          await savePhotoUrlToSupabase_(task.id, photo.url);
-          await removePhotoTask_(task.jobId);
-          tasks = await listPhotoTasks_();
-          if (!tasks.length) { showPhotoUploadBar_('FOTO DE ' + task.id + ' ENVIADA E VINCULADA.', 'complete'); lastCompleted = true; photoUploadHideTimer = setTimeout(() => document.getElementById('photoUploadBar').classList.add('hidden'), 2800); }
-        } catch (error) {
-          task.state = 'failed'; task.error = error && error.message ? error.message : String(error); await storePhotoTask_(task);
-          showPhotoUploadBar_('FALHA AO ENVIAR FOTO DE ' + task.id + '. TOQUE PARA TENTAR NOVAMENTE.', 'error');
-          setMessage('O cadastro foi salvo no Supabase, mas a foto segue pendente. ' + task.error, true); break;
-        }
-      }
-      if (!tasks.length && !lastCompleted) document.getElementById('photoUploadBar').classList.add('hidden');
-    } catch (error) {
-      showPhotoUploadBar_('NÃO FOI POSSÍVEL ABRIR A FILA LOCAL DE FOTOS.', 'error');
-      setMessage(error && error.message ? error.message : String(error), true);
-    } finally { photoQueueRunning = false; }
-  }
-
-  function retryPhotoUploads() { processPhotoQueue_(true); }
-
-  function newPhotoJobId_() {
-    if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '');
-    return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
   async function apiPost(action, payload) {
     if (action === 'delete') {
-      const id = String(payload.id || '').trim().toUpperCase(), query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
+      const id = String(payload.id || '').trim().toUpperCase();
+      const query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
       const deleted = await supabaseRequest_('patrimonios?' + query.toString(), { method: 'DELETE', prefer: 'return=representation' });
       if (!Array.isArray(deleted) || !deleted.length) throw new Error('Esse ID não está cadastrado no Supabase.');
-      supabaseRowsCache = null; return { success: true, id };
-      invalidateReferenceCatalogCache_();
+      supabaseRowsCache = null;
       return { success: true, id };
     }
     if (action !== 'save') throw new Error('Operação de gravação não reconhecida: ' + action);
-    const record = { ...(payload.record || {}) }, id = String(record.id || '').trim().toUpperCase();
+
+    const record = { ...(payload.record || {}) };
+    const id = String(record.id || '').trim().toUpperCase();
     if (!/^PTL-\d{4,}$/.test(id)) throw new Error('ID inválido. Use o padrão PTL-0001.');
     const checkQuery = new URLSearchParams({ select: 'id', id: 'eq.' + id, limit: '1' });
-    const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString()), actionResult = existing.length ? 'updated' : 'created';
-    const actionResult = currentRecordFound ? 'updated' : 'created';
+    const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString());
+    const actionResult = existing.length ? 'updated' : 'created';
     const today = isoTodaySaoPaulo_();
-    const row = { id, patrimonio_gpm: record.patrimonioGpm || '', patrimonio_pmpr: record.patrimonioPmpr || '',
-      patrimonio_prefeitura: record.patrimonioPrefeitura || '', item: record.item || '', localizacao: record.localizacao || '',
-      marca: record.marca || '', modelo: record.modelo || '', serie: record.serie || '', estado: record.estado || '',
-      ultima_verificacao: today, descricao: record.descricao || '', foto_url: record.foto || '', updated_at: new Date().toISOString() };
+    const row = {
+      id,
+      patrimonio_gpm: record.patrimonioGpm || '',
+      patrimonio_pmpr: record.patrimonioPmpr || '',
+      patrimonio_prefeitura: record.patrimonioPrefeitura || '',
+      item: record.item || '',
+      localizacao: record.localizacao || '',
+      marca: record.marca || '',
+      modelo: record.modelo || '',
+      serie: record.serie || '',
+      estado: record.estado || '',
+      ultima_verificacao: today,
+      descricao: record.descricao || '',
+      foto_url: record.foto || '',
+      updated_at: new Date().toISOString()
+    };
     const query = new URLSearchParams({ on_conflict: 'id' });
-    await supabaseRequest_('patrimonios?' + query.toString(), { method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal' });
+    await supabaseRequest_('patrimonios?' + query.toString(), {
+      method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal'
+    });
     supabaseRowsCache = null;
-    addRecordToReferenceCatalogCache_({ localizacao: row.localizacao, item: row.item, marca: row.marca, modelo: row.modelo });
     return { success: true, action: actionResult, id, date: displayDateFromDb_(today), foto: row.foto_url };
   }
 
@@ -742,7 +526,6 @@
       return;
     }
     id = 'PTL-' + idMatch[1];
-    const lookupToken = ++activeLookupToken;
 
     document.getElementById('scannerPanel').classList.add('hidden');
     document.getElementById('formPanel').classList.add('hidden');
@@ -750,21 +533,8 @@
     hideMessage();
     showLoading('Buscando os dados do patrimônio ' + id + '…');
 
-    const savedReferences = readReferenceCatalogCache_();
-    cachedLocations = savedReferences ? savedReferences.catalog.locations : [];
-    if (savedReferences) populateSuggestions(savedReferences.catalog.suggestions);
-    loadReferenceCatalog_().then(references => {
-      if (lookupToken !== activeLookupToken) return;
-      cachedLocations = references.locations;
-      populateSuggestions(references.suggestions);
-      if (!document.getElementById('formPanel').classList.contains('hidden') && document.getElementById('id').value === id) {
-        populateLocationOptions(references.locations, document.getElementById('localizacao').value);
-      }
-    }).catch(error => console.warn('Sugestões locais indisponíveis; o cadastro continuará utilizável:', error));
-
     apiGet('bootstrap', { id })
       .then(response => {
-        if (lookupToken !== activeLookupToken) return;
         if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
         const data = response.result || {};
         cachedLocations = normalizeLocations(data.locations || []);
@@ -775,7 +545,6 @@
         document.querySelector('header').classList.add('hidden');
       })
       .catch(err => {
-        if (lookupToken !== activeLookupToken) return;
         hideLoading();
         showDialog(err.message || String(err), 'Não foi possível carregar o cadastro')
           .then(() => backToScanner());
@@ -784,11 +553,8 @@
 
   function showRecord(result) {
     selectedPhotoDataUrl = '';
-    clearSelectedPhoto_();
-    replacedPhotoUrl = '';
     document.getElementById('fotoArquivo').value = '';
     document.getElementById('fotoCameraArquivo').value = '';
-    currentRecordFound = !!result.found;
     const r = result.record || {};
     document.getElementById('id').value = r.id || '';
     fieldIds.forEach(key => {
@@ -805,7 +571,6 @@
   }
 
   function getDriveThumbnailUrl(value) {
-  function resolveStoredPhotoUrl(value) {
     const url = String(value || '').trim();
     if (!url || url.startsWith('data:image/')) return url;
     const match = url.match(/(?:[?&]id=|\/d\/)([A-Za-z0-9_-]{20,})/);
@@ -814,18 +579,11 @@
       : url;
   }
 
-  function clearSelectedPhoto_() {
-    selectedPhotoBlob = null;
-    if (selectedPhotoPreviewUrl) URL.revokeObjectURL(selectedPhotoPreviewUrl);
-    selectedPhotoPreviewUrl = '';
-  }
-
   function renderMaterialPhoto(value) {
     const image = document.getElementById('fotoPreview');
     const frame = document.getElementById('photoImageFrame');
     const empty = document.getElementById('photoEmptyState');
     const photoUrl = getDriveThumbnailUrl(value);
-    const photoUrl = resolveStoredPhotoUrl(value);
 
     if (!photoUrl) {
       image.removeAttribute('src');
@@ -849,7 +607,6 @@
     const image = document.getElementById('photoModalImage');
     const empty = document.getElementById('photoModalEmpty');
     const photoUrl = getDriveThumbnailUrl(selectedPhotoDataUrl || document.getElementById('foto').value);
-    const photoUrl = resolveStoredPhotoUrl(selectedPhotoPreviewUrl || document.getElementById('foto').value);
     image.onerror = () => {
       image.onerror = null;
       image.classList.add('hidden');
@@ -991,36 +748,16 @@
     }
     btn.disabled = true;
     btn.textContent = 'Salvando...';
-    showLoading('Salvando os dados no Supabase…', 'Salvando');
-    const photoForQueue = selectedPhotoDataUrl;
-    const payload = { record: collectData(), photoDataUrl: '' };
-    const photoForQueue = selectedPhotoBlob;
+    showLoading('Salvando o cadastro no Supabase…', 'Salvando');
     const payload = { record: collectData() };
     apiPost('save', payload)
-      .then(async result => {
-        if (photoForQueue) {
-          const task = { jobId: crypto.randomUUID().replace(/-/g, ''), id: document.getElementById('id').value,
-            dataUrl: photoForQueue, state: 'queued', createdAt: Date.now() };
-          const task = { jobId: newPhotoJobId_(), id: document.getElementById('id').value,
-            blob: photoForQueue, state: 'queued', createdAt: Date.now() };
-          try { await storePhotoTask_(task); }
-          catch (queueError) {
-            hideLoading(); btn.disabled = false; btn.textContent = 'Salvar e ler próximo QR';
-            showDialog('Os dados foram salvos, mas o navegador não conseguiu guardar a foto para envio em segundo plano. A foto continua neste formulário; tente novamente antes de sair.', 'Foto não entrou na fila');
-            return;
-          }
-          selectedPhotoDataUrl = '';
-          clearSelectedPhoto_();
-          renderMaterialPhoto(document.getElementById('foto').value);
-          processPhotoQueue_();
-        }
+      .then(result => {
+        const photoWasSelected = Boolean(selectedPhotoDataUrl);
+        selectedPhotoDataUrl = '';
         hideLoading();
         btn.disabled = false;
         btn.textContent = 'Salvar e ler próximo QR';
-        const message = photoForQueue
-          ? (result.action === 'created' ? 'Dados cadastrados no Supabase. A foto ainda está subindo para o armazenamento R2. Você pode continuar cadastrando; acompanhe a barra no rodapé.' : 'Dados atualizados no Supabase. A foto ainda está subindo para o armazenamento R2. Você pode continuar cadastrando; acompanhe a barra no rodapé.')
-          : (result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!');
-        showDialog(message, 'Concluído')
+        showDialog((result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!') + (photoWasSelected ? ' A foto não foi enviada nesta versão; os dados foram salvos normalmente.' : ''), 'Concluído')
           .then(() => backToScanner());
       })
       .catch(err => {
@@ -1080,11 +817,9 @@
     });
 
     const handlePhotoSelection = event => {
-    const handlePhotoSelection = async event => {
       const file = event.target.files && event.target.files[0];
       if (!file) {
         selectedPhotoDataUrl = '';
-        clearSelectedPhoto_();
         photoProcessing = false;
         const saveButton = document.getElementById('saveBtn');
         saveButton.disabled = false;
@@ -1097,8 +832,6 @@
         event.target.value = '';
         return;
       }
-      if (!selectedPhotoDataUrl) replacedPhotoUrl = document.getElementById('foto').value || '';
-      if (!selectedPhotoBlob) replacedPhotoUrl = document.getElementById('foto').value || '';
       photoProcessing = true;
       showLoading('Preparando a foto para envio…', 'Preparando foto');
       const saveButton = document.getElementById('saveBtn');
@@ -1107,14 +840,13 @@
       const fileReader = new FileReader();
       fileReader.onload = async e => {
         try {
-          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1024, 0.72);
-          document.getElementById('foto').value = replacedPhotoUrl;
+          selectedPhotoDataUrl = await resizePhotoDataUrl(e.target.result, 1280, 0.78);
           renderMaterialPhoto(selectedPhotoDataUrl);
           photoProcessing = false;
           hideLoading();
           saveButton.disabled = false;
           saveButton.textContent = 'Salvar e ler próximo QR';
-          setMessage('Foto pronta. Ao salvar, ela será enviada ao R2 e vinculada ao cadastro.');
+          setMessage('Foto em pré-visualização. O envio de fotos está pausado; ao salvar, somente os dados do cadastro serão gravados.');
         } catch (error) {
           photoProcessing = false;
           hideLoading();
@@ -1125,19 +857,6 @@
         }
       };
       fileReader.onerror = () => {
-      try {
-        const compressedPhoto = await resizePhotoBlob(file, 1024, 0.72);
-        clearSelectedPhoto_();
-        selectedPhotoBlob = compressedPhoto;
-        selectedPhotoPreviewUrl = URL.createObjectURL(compressedPhoto);
-        document.getElementById('foto').value = replacedPhotoUrl;
-        renderMaterialPhoto(selectedPhotoPreviewUrl);
-        photoProcessing = false;
-        hideLoading();
-        saveButton.disabled = false;
-        saveButton.textContent = 'Salvar e ler próximo QR';
-        setMessage('Foto pronta. Ao salvar, ela será enviada ao R2 e vinculada ao cadastro.');
-      } catch (error) {
         photoProcessing = false;
         hideLoading();
         renderMaterialPhoto(document.getElementById('foto').value);
@@ -1146,14 +865,11 @@
         setMessage('Não foi possível ler a foto. Selecione ou tire a foto novamente.', true);
       };
       fileReader.readAsDataURL(file);
-        setMessage('Não foi possível preparar a imagem: ' + (error && error.message ? error.message : error), true);
-      }
     };
     document.getElementById('fotoArquivo').addEventListener('change', handlePhotoSelection);
     document.getElementById('fotoCameraArquivo').addEventListener('change', handlePhotoSelection);
 
     const params = new URLSearchParams(window.location.search);
-    processPhotoQueue_();
     const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
     if (scannedId) lookup(scannedId);
     else {
@@ -1176,47 +892,11 @@
       image.onerror = () => reject('Imagem inválida.');
       image.src = dataUrl;
     });
-  async function resizePhotoBlob(file, maxSide, quality) {
-    let source, width, height, closeSource = null, fallbackUrl = '';
-    if (window.createImageBitmap) {
-      try {
-        source = await createImageBitmap(file);
-        width = source.width; height = source.height;
-        closeSource = () => source.close();
-      } catch (_) {}
-    }
-    try {
-      if (!source) {
-        fallbackUrl = URL.createObjectURL(file);
-        source = await new Promise((resolve, reject) => {
-          const image = new Image();
-          image.onload = () => resolve(image);
-          image.onerror = () => reject(new Error('Imagem inválida ou não suportada.'));
-          image.src = fallbackUrl;
-        });
-        width = source.naturalWidth; height = source.naturalHeight;
-      }
-      const scale = Math.min(1, maxSide / Math.max(width, height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      const context = canvas.getContext('2d', { alpha: false });
-      if (!context) throw new Error('Não foi possível preparar a imagem neste navegador.');
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((resolve, reject) => canvas.toBlob(result => result ? resolve(result) : reject(new Error('Não foi possível comprimir a imagem.')), 'image/jpeg', quality));
-      if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error('A foto comprimida excede o limite de 8 MB.');
-      return blob;
-    } finally {
-      if (closeSource) closeSource();
-      if (fallbackUrl) URL.revokeObjectURL(fallbackUrl);
-    }
   }
 </script>
   <script src="./pwa-register.js" data-pwa-register defer></script>
 </body>
 </html>
-
-
 
 
 

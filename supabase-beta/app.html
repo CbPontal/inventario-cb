@@ -274,11 +274,9 @@
     const headers = { apikey: settings.key, Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
     if (options.prefer) headers.Prefer = options.prefer;
-    // Chaves anon antigas sao JWT; chaves publishable novas nao devem ser enviadas como Bearer.
     if (settings.key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + settings.key;
     const response = await fetch(settings.url + '/rest/v1/' + resource, {
-      method: options.method || 'GET',
-      headers,
+      method: options.method || 'GET', headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body)
     });
     const text = await response.text();
@@ -293,8 +291,7 @@
 
   async function loadSupabaseRows_(force = false) {
     if (!force && supabaseRowsCache && Date.now() - supabaseRowsCachedAt < 15000) return supabaseRowsCache;
-    const rows = [];
-    const pageSize = 1000;
+    const rows = [], pageSize = 1000;
     for (let offset = 0; ; offset += pageSize) {
       const query = new URLSearchParams({ select: '*', order: 'id.asc', limit: String(pageSize), offset: String(offset) });
       const page = await supabaseRequest_('patrimonios?' + query.toString());
@@ -302,15 +299,12 @@
       rows.push(...page);
       if (page.length < pageSize) break;
     }
-    supabaseRowsCache = rows;
-    supabaseRowsCachedAt = Date.now();
-    return rows;
+    supabaseRowsCache = rows; supabaseRowsCachedAt = Date.now(); return rows;
   }
 
   function isoTodaySaoPaulo_() {
-    const parts = new Intl.DateTimeFormat('en', {
-      timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
+    const parts = new Intl.DateTimeFormat('en', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).reduce((out, part) => { out[part.type] = part.value; return out; }, {});
     return parts.year + '-' + parts.month + '-' + parts.day;
   }
 
@@ -321,34 +315,18 @@
   }
 
   function recordFromSupabase_(row) {
-    return {
-      id: row.id || '',
-      patrimonioGpm: row.patrimonio_gpm || '',
-      patrimonioPmpr: row.patrimonio_pmpr || '',
-      patrimonioPrefeitura: row.patrimonio_prefeitura || '',
-      item: row.item || '',
-      localizacao: row.localizacao || '',
-      marca: row.marca || '',
-      modelo: row.modelo || '',
-      serie: row.serie || '',
-      estado: row.estado || '',
-      ultimaVerificacao: displayDateFromDb_(row.ultima_verificacao),
-      descricao: row.descricao || '',
-      foto: row.foto_url || ''
-    };
+    return { id: row.id || '', patrimonioGpm: row.patrimonio_gpm || '', patrimonioPmpr: row.patrimonio_pmpr || '',
+      patrimonioPrefeitura: row.patrimonio_prefeitura || '', item: row.item || '', localizacao: row.localizacao || '',
+      marca: row.marca || '', modelo: row.modelo || '', serie: row.serie || '', estado: row.estado || '',
+      ultimaVerificacao: displayDateFromDb_(row.ultima_verificacao), descricao: row.descricao || '', foto: row.foto_url || '' };
   }
 
   function referencesFromRows_(rows) {
     const unique = values => [...new Set(values.map(value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('pt-BR')).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    return {
-      locations: unique(rows.map(row => row.localizacao)),
-      suggestions: {
-        item: unique(rows.map(row => row.item)),
-        marca: unique(rows.map(row => row.marca)),
-        modelo: unique(rows.map(row => row.modelo))
-      }
-    };
+    return { locations: unique(rows.map(row => row.localizacao)), suggestions: {
+      item: unique(rows.map(row => row.item)), marca: unique(rows.map(row => row.marca)), modelo: unique(rows.map(row => row.modelo))
+    }};
   }
 
   function hasRecordData_(row) {
@@ -357,23 +335,17 @@
   }
 
   async function apiGet(action, params = {}) {
-    const rows = await loadSupabaseRows_();
-    const references = referencesFromRows_(rows);
+    const rows = await loadSupabaseRows_(), references = referencesFromRows_(rows);
     if (action === 'locations') return { success: true, result: { locations: references.locations } };
     if (action === 'suggestions') return { success: true, result: references.suggestions };
     if (action !== 'bootstrap' && action !== 'lookup') throw new Error('Operação de consulta não reconhecida: ' + action);
-
-    const id = String(params.id || '').trim().toUpperCase();
-    const row = rows.find(record => String(record.id || '').toUpperCase() === id);
+    const id = String(params.id || '').trim().toUpperCase(), row = rows.find(item => String(item.id || '').toUpperCase() === id);
     let recordResult;
-    if (!row) {
-      recordResult = { found: false, id, record: { id, patrimonioGpm: '', patrimonioPmpr: '', patrimonioPrefeitura: '', item: '', localizacao: '', marca: '', modelo: '', serie: '', estado: '', ultimaVerificacao: '', descricao: '', foto: '' } };
-    } else {
-      const verifiedDate = isoTodaySaoPaulo_();
-      const query = new URLSearchParams({ id: 'eq.' + id });
+    if (!row) recordResult = { found: false, id, record: { id, patrimonioGpm: '', patrimonioPmpr: '', patrimonioPrefeitura: '', item: '', localizacao: '', marca: '', modelo: '', serie: '', estado: '', ultimaVerificacao: '', descricao: '', foto: '' } };
+    else {
+      const verifiedDate = isoTodaySaoPaulo_(), query = new URLSearchParams({ id: 'eq.' + id });
       await supabaseRequest_('patrimonios?' + query.toString(), { method: 'PATCH', body: { ultima_verificacao: verifiedDate, updated_at: new Date().toISOString() } });
-      row.ultima_verificacao = verifiedDate;
-      row.updated_at = new Date().toISOString();
+      row.ultima_verificacao = verifiedDate; row.updated_at = new Date().toISOString();
       recordResult = { found: true, hasData: hasRecordData_(row), id, record: recordFromSupabase_(row) };
     }
     return { success: true, result: action === 'bootstrap' ? { record: recordResult, ...references } : recordResult };
@@ -381,42 +353,23 @@
 
   async function apiPost(action, payload) {
     if (action === 'delete') {
-      const id = String(payload.id || '').trim().toUpperCase();
-      const query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
+      const id = String(payload.id || '').trim().toUpperCase(), query = new URLSearchParams({ id: 'eq.' + id, select: 'id' });
       const deleted = await supabaseRequest_('patrimonios?' + query.toString(), { method: 'DELETE', prefer: 'return=representation' });
       if (!Array.isArray(deleted) || !deleted.length) throw new Error('Esse ID não está cadastrado no Supabase.');
-      supabaseRowsCache = null;
-      return { success: true, id };
+      supabaseRowsCache = null; return { success: true, id };
     }
     if (action !== 'save') throw new Error('Operação de gravação não reconhecida: ' + action);
-
-    const record = { ...(payload.record || {}) };
-    const id = String(record.id || '').trim().toUpperCase();
+    const record = { ...(payload.record || {}) }, id = String(record.id || '').trim().toUpperCase();
     if (!/^PTL-\d{4,}$/.test(id)) throw new Error('ID inválido. Use o padrão PTL-0001.');
     const checkQuery = new URLSearchParams({ select: 'id', id: 'eq.' + id, limit: '1' });
-    const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString());
-    const actionResult = existing.length ? 'updated' : 'created';
+    const existing = await supabaseRequest_('patrimonios?' + checkQuery.toString()), actionResult = existing.length ? 'updated' : 'created';
     const today = isoTodaySaoPaulo_();
-    const row = {
-      id,
-      patrimonio_gpm: record.patrimonioGpm || '',
-      patrimonio_pmpr: record.patrimonioPmpr || '',
-      patrimonio_prefeitura: record.patrimonioPrefeitura || '',
-      item: record.item || '',
-      localizacao: record.localizacao || '',
-      marca: record.marca || '',
-      modelo: record.modelo || '',
-      serie: record.serie || '',
-      estado: record.estado || '',
-      ultima_verificacao: today,
-      descricao: record.descricao || '',
-      foto_url: record.foto || '',
-      updated_at: new Date().toISOString()
-    };
+    const row = { id, patrimonio_gpm: record.patrimonioGpm || '', patrimonio_pmpr: record.patrimonioPmpr || '',
+      patrimonio_prefeitura: record.patrimonioPrefeitura || '', item: record.item || '', localizacao: record.localizacao || '',
+      marca: record.marca || '', modelo: record.modelo || '', serie: record.serie || '', estado: record.estado || '',
+      ultima_verificacao: today, descricao: record.descricao || '', foto_url: record.foto || '', updated_at: new Date().toISOString() };
     const query = new URLSearchParams({ on_conflict: 'id' });
-    await supabaseRequest_('patrimonios?' + query.toString(), {
-      method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal'
-    });
+    await supabaseRequest_('patrimonios?' + query.toString(), { method: 'POST', body: row, prefer: 'resolution=merge-duplicates,return=minimal' });
     supabaseRowsCache = null;
     return { success: true, action: actionResult, id, date: displayDateFromDb_(today), foto: row.foto_url };
   }

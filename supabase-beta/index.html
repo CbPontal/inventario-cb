@@ -117,12 +117,34 @@
       .top-fields input { padding: 10px 8px; font-size: 14px; }
     }
   </style>
+
+<style>
+header{position:relative;padding-left:48px;padding-right:48px}
+#reportToggle{position:absolute;left:8px;top:12px;width:36px;min-width:0;padding:6px;background:transparent;color:white;border:0;font-size:24px;line-height:1.2}
+#reportShade{position:fixed;inset:0;background:#0008;z-index:9998}
+#reportMenu{position:fixed;inset:0 auto 0 0;width:min(310px,85vw);background:#1e293b;color:#f8fafc;z-index:9999;padding:18px;overflow:auto;box-shadow:5px 0 20px #0005}
+#reportMenu[hidden],#reportShade[hidden]{display:none!important}
+#reportMenu button{width:100%;margin:8px 0;text-align:left;background:#24577a;color:white;border:1px solid #475569}
+#reportMenu #reportClose{width:auto;float:right;margin:0;background:transparent;border:0;padding:4px 10px;font-size:22px}
+#reportMenu summary{cursor:pointer;font-weight:bold;padding:14px 0;border-top:1px solid #475569}
+#reportStatus{overflow-wrap:anywhere;font-size:13px;color:#cbd5e1}
+</style>
 </head>
 <body>
   <header>
+<button type="button" id="reportToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="reportMenu">☰</button>
     <h1>Inventário CB Pontal</h1>
     <p>Consulta e cadastro de patrimônios</p>
   </header>
+<div id="reportShade" hidden></div>
+<aside id="reportMenu" aria-label="Menu de relatórios" hidden>
+<button type="button" id="reportClose" aria-label="Fechar menu">×</button>
+<h2>Menu</h2>
+<details><summary>Gerar relatório</summary>
+<button type="button" id="reportExcel">Relatório em Excel (.xlsx)</button>
+<button type="button" id="reportPdf">Relatório em PDF (.pdf)</button>
+<p id="reportStatus" role="status" aria-live="polite"></p></details></aside>
+
 
   <main>
     <section id="scannerPanel" class="panel">
@@ -912,6 +934,62 @@
   }
 </script>
   <script src="./pwa-register.js" data-pwa-register defer></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const menu = $('reportMenu'), toggle = $('reportToggle'), shade = $('reportShade'), status = $('reportStatus');
+  let busy = false;
+  function open(value) { menu.hidden = !value; shade.hidden = !value; toggle.setAttribute('aria-expanded', String(value)); if(value) $('reportClose').focus(); else toggle.focus(); }
+  toggle.onclick = () => open(menu.hidden);
+  $('reportClose').onclick = shade.onclick = () => open(false);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !menu.hidden) open(false); });
+  const columns = [['ID','id'],['Patrimônio GPM','patrimonio_gpm'],['Patrimônio PMPR','patrimonio_pmpr'],['Patrimônio Prefeitura','patrimonio_prefeitura'],['Item','item'],['Localização CB Pontal','localizacao'],['Marca','marca'],['Modelo','modelo'],['Série','serie'],['Estado','estado'],['Última Verificação','ultima_verificacao'],['Descrição','descricao'],['Foto','foto_url']];
+  const value = (r,k) => k === 'ultima_verificacao' ? displayDateFromDb_(r[k]) : String(r[k] ?? '');
+  async function rows() {
+    const all = []; let last = null;
+    for (;;) {
+      const q = new URLSearchParams({select:columns.map(c=>c[1]).join(','),order:'id.asc',limit:'500'});
+      if(last !== null) q.set('id','gt.'+last);
+      const page = await supabaseRequest_('patrimonios?'+q);
+      if(!Array.isArray(page)) throw Error('Resposta inválida do banco.');
+      if(!page.length) return all;
+      const next = page[page.length-1].id;
+      if(!next || next === last) throw Error('Não foi possível avançar na exportação.');
+      all.push(...page); last = next; status.textContent = `${all.length} registros carregados…`;
+    }
+  }
+  function library(url, ready) { if(ready()) return Promise.resolve(); return new Promise((resolve,reject)=>{const s=document.createElement('script'); s.src=url; s.onload=()=>ready()?resolve():reject(Error('Biblioteca indisponível.')); s.onerror=()=>{s.remove();reject(Error('Não foi possível carregar a biblioteca de exportação.'));}; document.head.appendChild(s);}); }
+  const stamp = () => new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+  const filename = () => 'Inventario_CB_Pontal_'+isoTodaySaoPaulo_();
+  async function excel(data) {
+    await library('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',()=>window.XLSX);
+    const X=window.XLSX, sheet=X.utils.aoa_to_sheet([columns.map(c=>c[0]),...data.map(r=>columns.map(c=>value(r,c[1])))]);
+    sheet['!cols']=[14,20,20,23,30,30,20,25,22,15,20,55,65].map(wch=>({wch}));
+    sheet['!autofilter']={ref:sheet['!ref']};
+    const book=X.utils.book_new(); X.utils.book_append_sheet(book,sheet,'Patrimônios'); X.writeFile(book,filename()+'.xlsx');
+  }
+  async function pdf(data) {
+    await library('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>window.jspdf?.jsPDF);
+    await library('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js',()=>typeof window.jspdf.jsPDF.API.autoTable==='function');
+    const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}), date=stamp();
+    const groups=new Map();
+    for(const r of data){const loc=value(r,'localizacao')||'Sem localização'; if(!groups.has(loc))groups.set(loc,[]); groups.get(loc).push(r);}
+    const pdfCols=columns.filter(c=>!['localizacao','foto_url'].includes(c[1]));
+    let y=37;
+    for(const [loc,items] of [...groups].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'))){
+      if(y>175){doc.addPage();y=37;}
+      doc.setFontSize(10);doc.setTextColor(30,41,59);doc.setFont('helvetica','bold');
+      const lines=doc.splitTextToSize(loc+' | '+items.length+' patrimônio(s)',277);doc.text(lines,10,y);y+=lines.length*4+2;
+      doc.autoTable({startY:y,margin:{top:36,bottom:15,left:10,right:10},head:[pdfCols.map(c=>c[0])],body:items.map(r=>pdfCols.map(c=>value(r,c[1]))),styles:{fontSize:7,cellPadding:1.5,overflow:'linebreak'},headStyles:{fillColor:[30,41,59]},alternateRowStyles:{fillColor:[241,245,249]},rowPageBreak:'avoid'});y=doc.lastAutoTable.finalY+9;
+    }
+    if(!data.length){doc.setFontSize(11);doc.text('Nenhum patrimônio encontrado.',10,43);}
+    const pages=doc.getNumberOfPages();for(let p=1;p<=pages;p++){doc.setPage(p);doc.setTextColor(30,41,59);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('CORPO DE BOMBEIROS MILITAR DO PARANÁ',148.5,12,{align:'center'});doc.setFontSize(11);doc.text('CB PONTAL DO PARANÁ',148.5,18,{align:'center'});doc.text('RELATÓRIO DE PATRIMÔNIOS',148.5,24,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('Emitido em: '+date+' | Total: '+data.length,10,31);doc.text('Página '+p+' de '+pages,287,203,{align:'right'});}
+    doc.save(filename()+'.pdf');
+  }
+  async function run(format){if(busy)return;busy=true; $('reportExcel').disabled=$('reportPdf').disabled=true;status.textContent='Consultando banco de dados…';try{const data=await rows();status.textContent='Gerando arquivo…';await (format==='excel'?excel(data):pdf(data));status.textContent='Arquivo gerado: '+data.length+' registros.';}catch(e){status.textContent='Erro: '+e.message;}finally{busy=false;$('reportExcel').disabled=$('reportPdf').disabled=false;}}
+  $('reportExcel').onclick=()=>run('excel');$('reportPdf').onclick=()=>run('pdf');
+})();
+</script>
 </body>
 </html>
 

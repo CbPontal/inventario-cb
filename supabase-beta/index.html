@@ -532,6 +532,7 @@ header{position:relative;padding-left:48px;padding-right:48px}
   }
 
   function showManualEntry() {
+    window.inventoryPush?.('manual');
     document.getElementById('manualEntry').classList.remove('hidden');
     const input = document.getElementById('manualId');
     if (!input.value) input.value = 'PTL-';
@@ -540,6 +541,7 @@ header{position:relative;padding-left:48px;padding-right:48px}
   }
 
   function hideManualEntry() {
+    window.inventoryClose?.('manual');
     document.getElementById('manualEntry').classList.add('hidden');
     document.getElementById('manualId').value = 'PTL-';
   }
@@ -571,6 +573,9 @@ header{position:relative;padding-left:48px;padding-right:48px}
       return;
     }
     id = 'PTL-' + idMatch[1];
+    if (new URLSearchParams(location.search).get('via') !== 'qr') window.inventoryPush?.('record');
+    else history.replaceState({...history.state, layer:'record'}, '', location.href);
+    const lookupToken = window.inventoryLookupToken = (window.inventoryLookupToken || 0) + 1;
 
     document.getElementById('scannerPanel').classList.add('hidden');
     document.getElementById('formPanel').classList.add('hidden');
@@ -580,6 +585,7 @@ header{position:relative;padding-left:48px;padding-right:48px}
 
     apiGet('bootstrap', { id })
       .then(response => {
+        if (lookupToken !== window.inventoryLookupToken) return;
         if (!response || !response.success) throw new Error(response && response.error || 'Resposta inválida do serviço.');
         const data = response.result || {};
         cachedLocations = normalizeLocations(data.locations || []);
@@ -590,6 +596,7 @@ header{position:relative;padding-left:48px;padding-right:48px}
         document.querySelector('header').classList.add('hidden');
       })
       .catch(err => {
+        if (lookupToken !== window.inventoryLookupToken) return;
         hideLoading();
         showDialog(err.message || String(err), 'Não foi possível carregar o cadastro')
           .then(() => backToScanner());
@@ -946,20 +953,63 @@ header{position:relative;padding-left:48px;padding-right:48px}
   const menu = $('reportMenu'), toggle = $('reportToggle'), shade = $('reportShade'), status = $('reportStatus');
   let busy = false;
   function open(value) { menu.hidden = !value; shade.hidden = !value; toggle.setAttribute('aria-expanded', String(value)); if(value) $('reportClose').focus(); else toggle.focus(); }
-  window.showInventoryScreen = function(screen) {
+  let current = 'home';
+  let restoring = false;
+  const initialParams = new URLSearchParams(location.search);
+  const fromScanner = initialParams.get('via') === 'qr' || initialParams.get('manual') === '1';
+  const state = (screen, layer = '') => ({inventoryBack: true, screen, layer});
+  history.replaceState(state(fromScanner ? 'scanner' : 'home'), '', location.href);
+  current = fromScanner ? 'scanner' : 'home';
+  window.inventoryPush = function(layer) {
+    if (!restoring && history.state?.layer !== layer) history.pushState(state(current, layer), '', location.href);
+  };
+  window.inventoryClose = function(layer) {
+    if (!restoring && history.state?.layer === layer) history.back();
+  };
+  window.showInventoryScreen = function(screen, replace = false) {
+    if (!restoring && (current !== screen || history.state?.layer)) {
+      history[replace ? 'replaceState' : 'pushState'](state(screen), '', location.href);
+    }
+    current = screen;
     $('homePanel').classList.toggle('hidden', screen !== 'home');
     $('scannerPanel').classList.toggle('hidden', screen !== 'scanner');
     $('reportsPanel').classList.toggle('hidden', screen !== 'reports');
     $('formPanel').classList.add('hidden');
+    $('manualEntry').classList.add('hidden');
     document.querySelector('header').classList.remove('hidden');
     $('screenSubtitle').textContent = {home:'Inventário de Materiais e Patrimônios',scanner:'Consulta e cadastro de patrimônios',reports:'Relatórios do inventário de materiais'}[screen];
   };
   document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => {
-    open(false); window.showInventoryScreen(button.dataset.screen);
+    const wasMenu = !menu.hidden; open(false); window.showInventoryScreen(button.dataset.screen, wasMenu);
   }));
-  toggle.onclick = () => open(menu.hidden);
-  $('reportClose').onclick = shade.onclick = () => open(false);
-  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !menu.hidden) open(false); });
+  toggle.onclick = () => { if(menu.hidden){ window.inventoryPush('menu'); open(true); } else { open(false); window.inventoryClose('menu'); } };
+  $('reportClose').onclick = shade.onclick = () => { open(false); window.inventoryClose('menu'); };
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !menu.hidden) { open(false); window.inventoryClose('menu'); } });
+  window.addEventListener('pageshow', event => { if(event.persisted) hideLoading(); });
+  window.addEventListener('popstate', event => {
+    const target = event.state;
+    if (!target?.inventoryBack) return;
+    restoring = true;
+    try {
+      open(false);
+      $('photoModal').classList.add('hidden');
+      $('locationModal').classList.add('hidden');
+      if (target.layer === 'record' || target.layer === 'photo' || target.layer === 'location') {
+        current = target.screen;
+        $('formPanel').classList.remove('hidden');
+        $('scannerPanel').classList.add('hidden');
+        document.querySelector('header').classList.add('hidden');
+        if(target.layer === 'photo') openPhotoCard();
+        if(target.layer === 'location') openLocationModal();
+      } else {
+        window.inventoryLookupToken = (window.inventoryLookupToken || 0) + 1;
+        hideLoading();
+        window.showInventoryScreen(target.screen);
+        if(target.layer === 'manual') showManualEntry();
+        if(target.layer === 'menu') open(true);
+      }
+    } finally { restoring = false; }
+  });
   const columns = [['ID','id'],['Patrimônio GPM','patrimonio_gpm'],['Patrimônio PMPR','patrimonio_pmpr'],['Patrimônio Prefeitura','patrimonio_prefeitura'],['Item','item'],['Localização CB Pontal','localizacao'],['Marca','marca'],['Modelo','modelo'],['Série','serie'],['Estado','estado'],['Última Verificação','ultima_verificacao'],['Descrição','descricao'],['Foto','foto_url']];
   const value = (r,k) => k === 'ultima_verificacao' ? displayDateFromDb_(r[k]) : String(r[k] ?? '');
   async function rows() {

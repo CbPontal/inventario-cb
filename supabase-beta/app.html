@@ -128,26 +128,32 @@ header{position:relative;padding-left:48px;padding-right:48px}
 #reportMenu #reportClose{width:auto;float:right;margin:0;background:transparent;border:0;padding:4px 10px;font-size:22px}
 #reportMenu summary{cursor:pointer;font-weight:bold;padding:14px 0;border-top:1px solid #475569}
 #reportStatus{overflow-wrap:anywhere;font-size:13px;color:#cbd5e1}
+
+#homePanel .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-tile{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8px;font-size:clamp(14px,4.3vw,24px);line-height:1.2}
+.home-tile svg{width:36%;height:36%;max-width:72px;max-height:72px}
+#reportsPanel .report-option{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-bottom:10px;min-height:68px}
+.report-option svg{width:42px;height:42px;flex:none}.report-option span{flex:1}.report-option b{font-size:24px}
+#reportStatus:empty{display:none}
 </style>
 </head>
 <body>
   <header>
 <button type="button" id="reportToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="reportMenu">☰</button>
     <h1>Inventário CB Pontal</h1>
-    <p>Consulta e cadastro de patrimônios</p>
+    <p id="screenSubtitle">Inventário de Materiais e Patrimônios</p>
   </header>
 <div id="reportShade" hidden></div>
 <aside id="reportMenu" aria-label="Menu de relatórios" hidden>
 <button type="button" id="reportClose" aria-label="Fechar menu">×</button>
 <h2>Menu</h2>
-<details><summary>Gerar relatório</summary>
-<button type="button" id="reportExcel">Relatório em Excel (.xlsx)</button>
-<button type="button" id="reportPdf">Relatório em PDF (.pdf)</button>
-<p id="reportStatus" role="status" aria-live="polite"></p></details></aside>
+<button type="button" data-screen="home">Início</button><button type="button" data-screen="scanner">Cadastro / Consulta</button><button type="button" data-screen="reports">Gerar relatório</button></aside>
 
 
   <main>
-    <section id="scannerPanel" class="panel">
+<section id="homePanel" class="panel"><div class="home-grid"><button type="button" class="secondary home-tile" data-screen="scanner"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6M7 8h8M7 12h5M7 16h3M13 16l1-4 7-7 3 3-7 7z"/></svg><span>Cadastro /<br>Consulta</span></button><button type="button" class="secondary home-tile" data-screen="reports"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg><span>Relatório</span></button></div></section>
+<section id="reportsPanel" class="panel hidden"><button type="button" class="secondary report-option" id="reportExcel"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M10 4h19l9 9v31H10zM29 4v10h9"/><rect x="5" y="23" width="38" height="14" rx="2" fill="#e8eef2"/><text x="24" y="33" text-anchor="middle" font-size="10" font-weight="bold" stroke="none" fill="currentColor">XLSX</text></svg><span>Gerar Relatório<br>em Excel (XLSX)</span><b aria-hidden="true">›</b></button><button type="button" class="secondary report-option" id="reportPdf"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M10 4h19l9 9v31H10zM29 4v10h9"/><rect x="5" y="23" width="38" height="14" rx="2" fill="#e8eef2"/><text x="24" y="33" text-anchor="middle" font-size="10" font-weight="bold" stroke="none" fill="currentColor">PDF</text></svg><span>Gerar Relatório<br>em PDF</span><b aria-hidden="true">›</b></button><p id="reportStatus" role="status" aria-live="polite"></p></section>
+    <section id="scannerPanel" class="panel hidden">
       <div id="reader"></div>
       <div class="row">
         <button class="secondary" type="button" onclick="startScanner()">Abrir câmera</button>
@@ -389,7 +395,7 @@ header{position:relative;padding-left:48px;padding-right:48px}
     if (!response.ok || !result.success || !result.url) throw new Error(result.error || 'Não foi possível enviar a foto ao armazenamento.');
     return result.url;
   }
-  const R2_PHOTO_WORKER_URL = 'https://inventario-cb-fotos.danilo-zarimniak.workers.dev';
+
 
   async function uploadPhotoToR2_(photoDataUrl, id) {
     if (!photoDataUrl || !photoDataUrl.startsWith('data:image/')) throw new Error('A foto selecionada não está pronta para envio.');
@@ -758,7 +764,6 @@ header{position:relative;padding-left:48px;padding-right:48px}
     btn.textContent = 'Salvando...';
     showLoading('Salvando o cadastro no Supabase…', 'Salvando');
     const payload = { record: collectData(), photoDataUrl: selectedPhotoDataUrl };
-    const payload = { record: collectData() };
     apiPost('save', payload)
       .then(result => {
         const photoWasSelected = Boolean(selectedPhotoDataUrl);
@@ -767,7 +772,6 @@ header{position:relative;padding-left:48px;padding-right:48px}
         btn.disabled = false;
         btn.textContent = 'Salvar e ler próximo QR';
         showDialog((result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!') + (photoWasSelected ? ' Foto enviada ao Cloudflare R2 e vinculada ao cadastro.' : ''), 'Concluído')
-        showDialog((result.action === 'created' ? 'Cadastro criado com sucesso!' : 'Cadastro atualizado com sucesso!') + (photoWasSelected ? ' A foto não foi enviada nesta versão; os dados foram salvos normalmente.' : ''), 'Concluído')
           .then(() => backToScanner());
       })
       .catch(err => {
@@ -881,10 +885,10 @@ header{position:relative;padding-left:48px;padding-right:48px}
 
     const params = new URLSearchParams(window.location.search);
     const scannedId = params.get('via') === 'qr' ? params.get('ptl') : '';
-    if (scannedId) lookup(scannedId);
+    if (scannedId) { window.showInventoryScreen('scanner'); lookup(scannedId); }
     else {
       document.getElementById('reader').innerHTML = '';
-      if (params.get('manual') === '1') showManualEntry();
+      if (params.get('manual') === '1') { window.showInventoryScreen('scanner'); showManualEntry(); }
     }
   });
 
@@ -911,6 +915,17 @@ header{position:relative;padding-left:48px;padding-right:48px}
   const menu = $('reportMenu'), toggle = $('reportToggle'), shade = $('reportShade'), status = $('reportStatus');
   let busy = false;
   function open(value) { menu.hidden = !value; shade.hidden = !value; toggle.setAttribute('aria-expanded', String(value)); if(value) $('reportClose').focus(); else toggle.focus(); }
+  window.showInventoryScreen = function(screen) {
+    $('homePanel').classList.toggle('hidden', screen !== 'home');
+    $('scannerPanel').classList.toggle('hidden', screen !== 'scanner');
+    $('reportsPanel').classList.toggle('hidden', screen !== 'reports');
+    $('formPanel').classList.add('hidden');
+    document.querySelector('header').classList.remove('hidden');
+    $('screenSubtitle').textContent = {home:'Inventário de Materiais e Patrimônios',scanner:'Consulta e cadastro de patrimônios',reports:'Relatórios do inventário de materiais'}[screen];
+  };
+  document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => {
+    open(false); window.showInventoryScreen(button.dataset.screen);
+  }));
   toggle.onclick = () => open(menu.hidden);
   $('reportClose').onclick = shade.onclick = () => open(false);
   document.addEventListener('keydown', e => { if(e.key === 'Escape' && !menu.hidden) open(false); });
